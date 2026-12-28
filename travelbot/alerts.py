@@ -57,7 +57,7 @@ class Notifier:
     def ntfy(self, title: str, text: str, priority: str = "default", click: str | None = None) -> bool:
         if not self.env.ntfy_topic:
             return False
-        headers = {"Title": title.encode("ascii", "ignore").decode(), "Priority": priority}
+        headers = {"Title": (title.encode("ascii", "ignore").decode().strip() or "travelbot"), "Priority": priority}
         if click:
             headers["Click"] = click
         try:
