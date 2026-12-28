@@ -2,6 +2,7 @@
 # Double-click me on a Mac. First run installs everything; every run starts the
 # dashboard + Telegram bot + scanner and opens the dashboard in your browser.
 cd "$(dirname "$0")"
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 clear
 echo "✈︎ travelbot"
 echo

@@ -4,6 +4,7 @@
 #   env:  PORT=8787  SCAN_INTERVAL_MIN=120  NO_SCAN=1 (dashboard+bot only)
 set -euo pipefail
 cd "$(dirname "$0")/.."
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 [ -f .venv/bin/activate ] && source .venv/bin/activate
 
 PORT="${PORT:-8787}"

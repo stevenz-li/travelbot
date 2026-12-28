@@ -10,24 +10,45 @@ ok()   { printf "\033[1;32m✓\033[0m %s\n" "$*"; }
 warn() { printf "\033[1;33m!\033[0m %s\n" "$*"; }
 
 # ── Python ───────────────────────────────────────────────────────────────────
+# Double-clicked .command files get a minimal PATH; add the usual places.
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/Library/Frameworks/Python.framework/Versions/Current/bin:$PATH"
+
 PY="${PYTHON:-}"
 for c in python3.13 python3.12 python3.11 python3.10 python3; do
   if [ -z "$PY" ] && command -v "$c" >/dev/null 2>&1; then
-    if "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3,10) else 1)'; then PY="$c"; fi
+    if "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3,10) else 1)' 2>/dev/null; then PY="$c"; fi
   fi
 done
-[ -n "$PY" ] || { warn "Python 3.10+ not found. Install it (https://python.org or 'brew install python') and rerun."; exit 1; }
-say "Using $($PY --version)"
 
-if [ ! -d .venv ]; then
-  say "Creating virtualenv .venv"
-  "$PY" -m venv .venv
+if [ -d .venv ] && [ ! -x .venv/bin/python ]; then rm -rf .venv; fi
+
+if [ -n "$PY" ]; then
+  say "Using $($PY --version)"
+  if [ ! -d .venv ]; then
+    say "Creating virtualenv .venv"
+    "$PY" -m venv .venv
+  fi
+  # shellcheck disable=SC1091
+  source .venv/bin/activate
+  python -m pip install --quiet --upgrade pip
+  say "Installing travelbot"
+  pip install --quiet -e ".[dev]"
+else
+  # No system Python ≥3.10: bootstrap uv (user-local, no sudo) and let it fetch Python.
+  warn "Python 3.10+ not found — installing a private Python with uv (no admin rights needed)."
+  if ! command -v uv >/dev/null 2>&1; then
+    curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null 2>&1 || { warn "Could not download uv. Install Python 3.12 from https://python.org and rerun."; exit 1; }
+    export PATH="$HOME/.local/bin:$PATH"
+  fi
+  command -v uv >/dev/null 2>&1 || { warn "uv installed but not on PATH; open a new terminal and rerun."; exit 1; }
+  say "Fetching Python 3.12 via uv"
+  uv python install 3.12 >/dev/null 2>&1 || true
+  [ -d .venv ] || uv venv --python 3.12 .venv >/dev/null
+  # shellcheck disable=SC1091
+  source .venv/bin/activate
+  say "Installing travelbot"
+  uv pip install --quiet -e ".[dev]"
 fi
-# shellcheck disable=SC1091
-source .venv/bin/activate
-python -m pip install --quiet --upgrade pip
-say "Installing travelbot"
-pip install --quiet -e ".[dev]"
 ok "travelbot installed ($(travelbot --help >/dev/null 2>&1 && echo 'CLI ok' || echo 'CLI check failed'))"
 
 # ── .env ─────────────────────────────────────────────────────────────────────
