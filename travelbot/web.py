@@ -262,7 +262,11 @@ def create_app(config_path: str | None = None, db_path: str | None = None) -> Fl
              "date": request.args.get("date", (date.today() + timedelta(days=60)).isoformat()),
              "cabin": request.args.get("cabin", "business")}
         links = launchers.all_launchers(q["origin"], q["dest"], q["date"], q["cabin"]) if request.args.get("origin") else []
+        from .sweetspots import playbook
+        regions = sorted({d.get("region", "") for d in c["destinations"]})
+        book = playbook(c, c["points"]["wallet"], list(c["origins"].keys()))
         return render_template("index.html", **base_ctx("points", wallet=points.wallet_summary(c), plan=plan, labels=points.CURRENCY_LABEL,
+                               playbook=book, playbook_affordable=[r for r in book if r["affordable"]], regions=regions,
                                program_label=points.PROGRAM_LABEL, q=q, links=links, airports=sorted(AIRPORTS.keys()),
                                origins=list(c["origins"].keys()), dests=[d["code"] for d in c["destinations"]]))
 
@@ -290,7 +294,7 @@ def create_app(config_path: str | None = None, db_path: str | None = None) -> Fl
         origin = request.args.get("origin")
         if origin:
             rows = [r for r in rows if r["origin"] == origin]
-        return render_template("index.html", **base_ctx("fares", rows=rows, origin=origin))
+        return render_template("index.html", **base_ctx("fares", google_blocked_at=db.kv_get("google_blocked_at"), rows=rows, origin=origin))
 
     @app.get("/rakuten")
     def rakuten():

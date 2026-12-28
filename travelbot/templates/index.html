@@ -359,6 +359,27 @@ details summary{cursor:pointer;color:var(--accent);font-weight:500}
     </div>
   </div>
 
+
+  <div class="card" style="margin-top:16px">
+    <div class="spread"><h2>Playbook for your balances</h2><span class="small muted">published award-chart sweet spots · verify live before transferring</span></div>
+    {% set tot = plan.total_points %}
+    {% if tot == 0 %}<div class="empty">Enter your balances above and this shows the best-known redemptions your points reach from {{ cfg.origins|join('/') }}.</div>
+    {% else %}
+    <p class="small muted" style="margin:4px 0 12px">These are the classic sweet spots your currencies can transfer into. Miles are one-way per person at published/saver rates; taxes vary by program. Nothing here is live availability — each row opens live checks so you confirm seats <b>before</b> you move points (transfers are irreversible).</p>
+    <div class="tw"><table>
+      <tr><th>Region</th><th>Cabin</th><th>Program</th><th class="num">Miles (1-way)</th><th>Pay with</th><th class="num">Trips you can fund</th><th>Why it's good</th><th>Check live</th></tr>
+      {% for r in playbook %}
+      <tr style="{{ '' if r.affordable else 'opacity:.55' }}">
+        <td>{{ r.region.replace('_',' ') }}</td><td>{{ r.cabin }}</td><td><b>{{ r.program_label }}</b></td>
+        <td class="num">{{ "{:,}".format(r.miles) }}</td>
+        <td class="small">{% for f in r.funders[:3] %}<div style="white-space:nowrap">{{ f.label }} {{ "{:,}".format(f.need) }}{{ ' ✓' if f.covers }}</div>{% endfor %}</td>
+        <td class="num">{% if r.affordable %}<b>{{ r.trips }}</b> <span class="small muted">({{ (r.trips // 2) }} round-trip{{ 's' if r.trips//2 != 1 }})</span>{% else %}<span class="small muted">short {{ "{:,}".format(r.best.need - r.best.have) if r.best else '' }}</span>{% endif %}</td>
+        <td class="small">{{ r.note }}{% if r.taxes %} <span class="muted">Taxes {{ r.taxes }}.</span>{% endif %}</td>
+        <td class="small" style="min-width:150px">{% for rt in r.routes[:2] %}{% set o,d = rt.split('-') %}<div style="white-space:nowrap"><span class="muted">{{ o }}→{{ d }}</span> {% for l in launchers.compact(o, d, q.date, r.cabin) if l.key in ('py','pma','sa') %}<a href="{{ l.url }}" target="_blank" rel="noopener" title="{{ l.label }}">{{ {'py':'PointsYeah','pma':'point.me','sa':'Seats'}[l.key] }}</a>{{ ' · ' if not loop.last }}{% endfor %}</div>{% endfor %}</td>
+      </tr>{% endfor %}
+    </table></div>
+    {% endif %}
+  </div>
   <div class="card" style="margin-top:16px">
     <div class="spread"><h2>What your points can book right now</h2><span class="small muted">award seats seen in the last 48 hours</span></div>
     {% if plan.fundable %}<div class="tw"><table>
@@ -403,7 +424,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:500}
         <td>{{ launch_row(r.origin, r.destination, r.depart_date, r.cabin) }}</td>
       </tr>{% endfor %}
     </table></div>
-    {% else %}<div class="empty"><b>No fares yet</b>Run a scan to start building history.</div>{% endif %}
+    {% else %}<div class="empty"><b>No fares yet</b>{% if google_blocked_at %}Google Flights is pausing this machine after a burst of requests (seen {{ google_blocked_at[:16].replace('T',' ') }} UTC). The scanner backs off for {{ cfg.scan.google_backoff_hours }}h, then resumes gently — history fills in over the next day. A free Travelpayouts token (Setup) fills the gap immediately.{% else %}Run a scan to start building history.{% endif %}</div>{% endif %}
   </div>
   <script nonce="{{ csp_nonce }}">
   (async()=>{const els=[...document.querySelectorAll('svg.spark')].slice(0,200);const cache={};

@@ -28,7 +28,9 @@ fi
 
 if [ "${NO_SCAN:-0}" != "1" ]; then
   echo "▸ scanner every ${INTERVAL} min (logs: data/scanner.log)"
-  ( while true; do travelbot scan >> data/scanner.log 2>&1 || true; sleep $((INTERVAL * 60)); done ) &
+  # First pass only if the last scan is older than half the interval (restarts shouldn't hammer sources).
+  ( travelbot scan --if-stale $((INTERVAL / 2)) >> data/scanner.log 2>&1 || true
+    while true; do sleep $((INTERVAL * 60)); travelbot scan >> data/scanner.log 2>&1 || true; done ) &
   pids+=($!)
 fi
 

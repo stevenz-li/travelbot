@@ -67,6 +67,18 @@ class Scanner:
         out: list[FareQuote] = []
         # 1) Google Flights (free, no key). Polite: a small, rotating slice of the watchlist per
         #    scan so we never burst. Stops cleanly if Google serves a verification/CAPTCHA page.
+        blocked_at = self.db.kv_get("google_blocked_at")
+        backoff_h = float(s.get("google_backoff_hours", 3))
+        if blocked_at and s.get("google_flights", True):
+            from datetime import datetime as _dt, timezone as _tz
+            try:
+                age_h = (_dt.now(_tz.utc) - _dt.fromisoformat(blocked_at)).total_seconds() / 3600
+            except Exception:
+                age_h = backoff_h
+            if age_h < backoff_h:
+                log.info("google flights: backing off (%0.1fh since verification page, waiting %0.0fh)", age_h, backoff_h)
+                self.errors.append(f"google_flights: backing off until {backoff_h:.0f}h after the last verification page ({age_h:.1f}h ago)")
+                s = dict(s, google_flights=False)
         if s.get("google_flights", True):
             budget = int(s.get("google_max_requests_per_run", 80))
             cursor = int(self.db.kv_get("google_cursor", 0)) % max(len(pairs), 1)
@@ -302,6 +314,14 @@ class Scanner:
                 log.info("rakuten imap: %s", e)
                 self.errors.append(f"rakuten imap: {e}")
         return found
+
+
+def last_scan_age_minutes(db: DB) -> float | None:
+    r = db.one("SELECT started_at FROM runs ORDER BY id DESC LIMIT 1")
+    if not r:
+        return None
+    from datetime import datetime as _dt, timezone as _tz
+    return (_dt.now(_tz.utc) - _dt.fromisoformat(r["started_at"])).total_seconds() / 60
 
 
 def _acquire_scan_lock(db_path):

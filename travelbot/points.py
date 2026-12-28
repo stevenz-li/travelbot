@@ -20,17 +20,17 @@ TRANSFER_PARTNERS: dict[str, dict[str, float]] = {
     "amex_mr": {
         "aeroplan": 1.0, "flyingblue": 1.0, "virgin_atlantic": 1.0, "avios": 1.0, "iberia": 1.0,
         "delta": 1.0, "emirates": 1.0, "etihad": 1.0, "qatar": 1.0, "krisflyer": 1.0,
-        "lifemiles": 1.0, "aeromexico": 1.6, "jetblue": 0.8, "hawaiian": 1.0, "cathay": 1.0, "ana": 1.0,
+        "lifemiles": 1.0, "aeromexico": 1.6, "jetblue": 0.8, "hawaiian": 1.0, "cathay": 1.0, "ana": 1.0, "velocity": 1.0,
     },
     "capital_one": {
         "aeroplan": 1.0, "flyingblue": 1.0, "virgin_atlantic": 1.0, "avios": 1.0, "emirates": 1.0,
         "etihad": 1.0, "qatar": 1.0, "krisflyer": 1.0, "lifemiles": 1.0, "turkish": 1.0,
-        "cathay": 1.0, "finnair": 1.0, "eurobonus": 1.0, "aeromexico": 1.0, "jetblue": 0.6,
+        "cathay": 1.0, "finnair": 1.0, "eurobonus": 1.0, "aeromexico": 1.0, "jetblue": 0.6, "velocity": 1.0,
     },
     "citi_ty": {
         "aeroplan": 1.0, "flyingblue": 1.0, "virgin_atlantic": 1.0, "avios": 1.0, "emirates": 1.0,
         "etihad": 1.0, "qatar": 1.0, "krisflyer": 1.0, "lifemiles": 1.0, "turkish": 1.0,
-        "cathay": 1.0, "eurobonus": 1.0, "jetblue": 1.0, "american": 1.0, "aeromexico": 1.0,
+        "cathay": 1.0, "eurobonus": 1.0, "jetblue": 1.0, "american": 1.0, "aeromexico": 1.0, "velocity": 1.0,
     },
     "bilt": {
         "united": 1.0, "aeroplan": 1.0, "flyingblue": 1.0, "virgin_atlantic": 1.0, "avios": 1.0,

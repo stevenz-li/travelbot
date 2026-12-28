@@ -180,6 +180,7 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("scan"); s.add_argument("--demo", action="store_true"); s.add_argument("--seed", type=int, default=7)
     s.add_argument("--quiet", action="store_true", help="don't send notifications"); s.add_argument("--route", help="e.g. EWR-LIS")
     s.add_argument("--no-fares", action="store_true"); s.add_argument("--no-awards", action="store_true"); s.add_argument("--no-rakuten", action="store_true")
+    s.add_argument("--if-stale", type=int, metavar="MIN", help="only scan if the last scan started more than MIN minutes ago")
     s.set_defaults(fn=cmd_scan)
     s = sub.add_parser("serve"); s.add_argument("--host", default="127.0.0.1"); s.add_argument("--port", type=int, default=8787); s.set_defaults(fn=cmd_serve)
     sub.add_parser("bot").set_defaults(fn=cmd_bot)
