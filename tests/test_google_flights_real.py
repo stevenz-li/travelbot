@@ -12,8 +12,7 @@ FIX = Path(__file__).parent / "fixtures" / "google_flights_ds1_LAX_NRT.js"
 def test_adapter_maps_real_payload(monkeypatch):
     html = '<html><body><script class="ds:1">' + FIX.read_text() + "</script></body></html>"
     monkeypatch.setattr(google_flights, "_is_block_page", lambda h: False)
-    import fast_flights
-    monkeypatch.setattr(fast_flights, "fetch_flights_html", lambda q, proxy=None: html)
+    monkeypatch.setattr(google_flights, "_fetch_html", lambda q, proxy=None: html)
     out = google_flights.search("LAX", "NRT", "2027-03-10", "economy")
     assert len(out) >= 3
     cheapest = min(out, key=lambda f: f.price)

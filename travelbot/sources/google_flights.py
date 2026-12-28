@@ -56,10 +56,24 @@ def _booking_url(origin: str, dest: str, date: str, cabin: str) -> str:
     return f"https://www.google.com/travel/flights?q={q}"
 
 
+_session = None
+
+
+def _fetch_html(q, proxy: str | None) -> str:
+    """One primp client per process (cookies persist across requests in a scan), instead of
+    fast-flights' default of a fresh cookieless client per request."""
+    global _session
+    from primp import Client
+    if _session is None or getattr(_session, "_tb_proxy", None) != proxy:
+        _session = Client(impersonate="chrome_145", impersonate_os="macos", referer=True, proxy=proxy, cookie_store=True)
+        _session._tb_proxy = proxy  # type: ignore[attr-defined]
+    return _session.get("https://www.google.com/travel/flights", params=q.params()).text
+
+
 def search(origin: str, dest: str, date: str, cabin: str = "economy", max_stops: int | None = 1,
            proxy: str | None = None) -> list[FareQuote]:
     try:
-        from fast_flights import FlightQuery, Passengers, create_query, fetch_flights_html  # lazy import
+        from fast_flights import FlightQuery, Passengers, create_query  # lazy import
         from fast_flights.parser import parse as _parse
     except Exception as e:  # pragma: no cover
         log.warning("fast-flights not installed: %s", e)
@@ -76,7 +90,7 @@ def search(origin: str, dest: str, date: str, cabin: str = "economy", max_stops:
             language="en-US",
             hide_separate_and_self_transfer=True,
         )
-        html = fetch_flights_html(q, proxy=proxy)
+        html = _fetch_html(q, proxy)
         if _is_block_page(html):
             raise GoogleBlocked("Google Flights is rate-limiting this IP (verification/CAPTCHA page). "
                                 "It clears on its own after a pause; lower scan.google_max_requests_per_run, "
