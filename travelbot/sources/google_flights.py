@@ -42,8 +42,11 @@ def _save_debug(html: str, tag: str) -> None:
 
 
 def _is_block_page(html: str) -> bool:
-    h = html[:20000].lower()
-    return ("unusual traffic" in h and "captcha" in h) or 'id="captcha-form"' in h or "recaptcha/enterprise.js" in h
+    """CAPTCHA page, or the JS 'Verifying your request…' interstitial Google shows after bursts.
+    Either way we stop for this run; the next run (hours later) usually goes through."""
+    h = html[:30000].lower()
+    return (("unusual traffic" in h and "captcha" in h) or 'id="captcha-form"' in h or "recaptcha/enterprise.js" in h
+            or "sgsync-verification" in h or ("verifying your request" in h and 'class="ds:1"' not in html))
 
 
 def _booking_url(origin: str, dest: str, date: str, cabin: str) -> str:
@@ -75,8 +78,9 @@ def search(origin: str, dest: str, date: str, cabin: str = "economy", max_stops:
         )
         html = fetch_flights_html(q, proxy=proxy)
         if _is_block_page(html):
-            raise GoogleBlocked("Google Flights is rate-limiting this IP (CAPTCHA page). "
-                                "Run from a residential connection, set GOOGLE_FLIGHTS_PROXY, or add TRAVELPAYOUTS_TOKEN.")
+            raise GoogleBlocked("Google Flights is rate-limiting this IP (verification/CAPTCHA page). "
+                                "It clears on its own after a pause; lower scan.google_max_requests_per_run, "
+                                "or add a free TRAVELPAYOUTS_TOKEN so fares keep flowing meanwhile.")
         try:
             results = _parse(html)
         except Exception as e:

@@ -56,10 +56,11 @@ cabins: [economy, business]
 scan:
   days_ahead_min: 14
   days_ahead_max: 240
-  dates_per_route_per_run: 4        # keep total request volume civil
+  dates_per_route_per_run: 2        # dates sampled per route per scan
   trip: one-way                     # one-way makes mistake fares easiest to spot
   max_stops: 1
-  stagger_seconds: 1.5              # politeness delay between Google Flights calls
+  stagger_seconds: 3.0              # politeness delay between Google Flights calls
+  google_max_requests_per_run: 80   # rotating slice per scan (~4 min). Bursting gets you a verification page.
   google_flights: true              # set false to rely only on Travelpayouts (e.g. in the cloud)
   travelpayouts_max_calls_per_run: 400  # free Data API allows 600/hr
   seats_aero_max_calls_per_run: 150 # Pro API allows 1000/day (only if you add the paid key)

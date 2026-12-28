@@ -64,10 +64,15 @@ class Scanner:
         s = self.cfg["scan"]
         pairs = list(pairs)
         out: list[FareQuote] = []
-        # 1) Google Flights (free, no key). Stops cleanly if Google serves a CAPTCHA.
+        # 1) Google Flights (free, no key). Polite: a small, rotating slice of the watchlist per
+        #    scan so we never burst. Stops cleanly if Google serves a verification/CAPTCHA page.
         if s.get("google_flights", True):
+            budget = int(s.get("google_max_requests_per_run", 80))
+            cursor = int(self.db.kv_get("google_cursor", 0)) % max(len(pairs), 1)
+            slice_ = (pairs[cursor:] + pairs[:cursor])[:budget]
+            self.db.kv_set("google_cursor", (cursor + len(slice_)) % max(len(pairs), 1))
             try:
-                out.extend(google_flights.scan_many(pairs, stagger=float(s.get("stagger_seconds", 1.5)), max_stops=s.get("max_stops", 1)))
+                out.extend(google_flights.scan_many(slice_, stagger=float(s.get("stagger_seconds", 3.0)), max_stops=s.get("max_stops", 1)))
             except google_flights.GoogleBlocked as e:
                 out.extend(getattr(e, "partial", []) or [])
                 log.warning(str(e))
@@ -129,6 +134,16 @@ class Scanner:
     # run -----------------------------------------------------------------------
     def run(self, fares: bool = True, awards: bool = True, rakuten: bool = True, dates: list[str] | None = None,
             routes: list[tuple[str, str]] | None = None) -> dict[str, Any]:
+        lock = _acquire_scan_lock(self.db.path)
+        if lock is None:
+            return {"skipped": "another scan is already running", "errors": []}
+        try:
+            return self._run(fares, awards, rakuten, dates, routes)
+        finally:
+            _release_scan_lock(lock)
+
+    def _run(self, fares: bool, awards: bool, rakuten: bool, dates: list[str] | None,
+             routes: list[tuple[str, str]] | None) -> dict[str, Any]:
         run_id = self.db.start_run()
         self.db.expire_approvals()
         n_f = n_a = n_d = 0
@@ -285,6 +300,28 @@ class Scanner:
                 log.info("rakuten imap: %s", e)
                 self.errors.append(f"rakuten imap: {e}")
         return found
+
+
+def _acquire_scan_lock(db_path):
+    """One scan at a time per database (dashboard 'Scan now' vs. the loop)."""
+    import fcntl
+    from pathlib import Path
+    f = open(Path(str(db_path) + ".scan.lock"), "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return None
+    return f
+
+
+def _release_scan_lock(f) -> None:
+    import fcntl
+    try:
+        fcntl.flock(f, fcntl.LOCK_UN)
+        f.close()
+    except Exception:
+        pass
 
 
 def _w(cfg: dict, origin: str) -> float:

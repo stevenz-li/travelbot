@@ -44,3 +44,20 @@ def test_scan_many_reraises_block_with_partial(monkeypatch):
     except google_flights.GoogleBlocked as e:
         assert len(e.partial) == 1
     assert calls["n"] == 2  # stopped hammering after the block
+
+
+def test_verification_interstitial_counts_as_block():
+    page = '<html><head><title>Verifying...</title><style>.x{animation-name:sgsync-verification-message-fade-in}</style></head><body>Verifying your request... Please wait while we verify your session.</body></html>'
+    assert google_flights._is_block_page(page)
+
+
+def test_scan_lock_prevents_overlap(tmp_path):
+    from travelbot.scanner import _acquire_scan_lock, _release_scan_lock
+    db = tmp_path / "x.db"
+    a = _acquire_scan_lock(db)
+    assert a is not None
+    assert _acquire_scan_lock(db) is None
+    _release_scan_lock(a)
+    b = _acquire_scan_lock(db)
+    assert b is not None
+    _release_scan_lock(b)
