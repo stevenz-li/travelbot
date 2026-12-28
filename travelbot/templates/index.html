@@ -471,7 +471,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:500}
       <div class="card">
         <div class="spread"><h2>Connections</h2><a class="btn sm" href="/setup">Edit in setup</a></div>
         <ul class="steps">
-          {% for k,v in status.items() %}<li><span class="st {{ 'ok' if v }}"></span><span>{{ {'travelpayouts':'Travelpayouts (free cloud fare data)','pointsyeah':'PointsYeah (free award search)','seats_aero':'Seats.aero (paid award API)','duffel':'Duffel booking','duffel_live':'Duffel live token — real purchases','telegram':'Telegram','email':'Email','ntfy':'ntfy push','rakuten_imap':'Rakuten balance via inbox','passenger':'Passenger details'}.get(k,k) }}</span></li>{% endfor %}
+          {% for k,v in status.items() %}<li><span class="st {{ 'ok' if v }}"></span><span>{{ {'travelpayouts':'Travelpayouts (free cloud fare data)','pointsyeah':'PointsYeah (free award search)','seats_aero':'Seats.aero (paid award API)','duffel':'Duffel booking','duffel_live':'Duffel live token — real purchases','telegram':'Telegram','whatsapp':'WhatsApp (CallMeBot)','imessage':'iMessage from this Mac','email':'Email','ntfy':'ntfy push','rakuten_imap':'Rakuten balance via inbox','passenger':'Passenger details'}.get(k,k) }}</span></li>{% endfor %}
         </ul>
         <form method="post" action="/settings/test-alert" style="margin-top:12px"><button class="btn">Send a test alert</button></form>
       </div>
@@ -526,7 +526,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:500}
       <div class="card">
         <h2>Connections</h2>
         <ul class="steps">
-          {% for k,v in status.items() %}<li><span class="st {{ 'ok' if v }}"></span><span>{{ {'travelpayouts':'Travelpayouts fares','pointsyeah':'PointsYeah award search','seats_aero':'Seats.aero API','duffel':'Duffel booking','duffel_live':'Duffel live token','telegram':'Telegram alerts','email':'Email alerts','ntfy':'ntfy push','rakuten_imap':'Rakuten balance','passenger':'Passenger details'}.get(k,k) }}</span></li>{% endfor %}
+          {% for k,v in status.items() %}<li><span class="st {{ 'ok' if v }}"></span><span>{{ {'travelpayouts':'Travelpayouts fares','pointsyeah':'PointsYeah award search','seats_aero':'Seats.aero API','duffel':'Duffel booking','duffel_live':'Duffel live token','telegram':'Telegram alerts','whatsapp':'WhatsApp alerts','imessage':'iMessage alerts','email':'Email alerts','ntfy':'ntfy push','rakuten_imap':'Rakuten balance','passenger':'Passenger details'}.get(k,k) }}</span></li>{% endfor %}
         </ul>
       </div>
       <div class="card flat">

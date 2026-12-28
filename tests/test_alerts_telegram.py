@@ -10,7 +10,7 @@ def test_notifier_noop_without_creds(env, cfg):
     n = Notifier(env, cfg)
     assert not n.any_channel()
     res = n.notify("t", "x", urgent=True)
-    assert res == {"telegram": False, "ntfy": False, "email": False}
+    assert not any(res.values()) and {"telegram", "ntfy", "email", "whatsapp", "imessage"} <= set(res)
 
 
 def test_quiet_hours(env, cfg_copy, monkeypatch):

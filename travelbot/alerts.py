@@ -1,10 +1,13 @@
-"""Notifications: Telegram (with inline Approve/Skip buttons), ntfy, email.
+"""Notifications: Telegram (inline Approve/Skip buttons), WhatsApp (CallMeBot),
+iMessage (macOS Messages), ntfy push, email.
 All channels are optional; whichever is configured gets used."""
 
 from __future__ import annotations
 
 import logging
+import platform
 import smtplib
+import subprocess
 from datetime import datetime
 from email.message import EmailMessage
 from typing import Any
@@ -80,6 +83,52 @@ class Notifier:
             log.warning("email error: %s", e)
             return False
 
+    def whatsapp(self, text: str) -> bool:
+        """WhatsApp via CallMeBot (free personal gateway, one-way). Setup in README/Setup page."""
+        if not (self.env.whatsapp_phone and self.env.callmebot_apikey):
+            return False
+        try:
+            r = requests.get("https://api.callmebot.com/whatsapp.php",
+                             params={"phone": self.env.whatsapp_phone, "text": text[:1500], "apikey": self.env.callmebot_apikey},
+                             timeout=20)
+            ok = r.ok and "ERROR" not in r.text.upper()[:200]
+            if not ok:
+                log.warning("whatsapp (callmebot) failed: %s", r.text[:160])
+            return ok
+        except Exception as e:
+            log.warning("whatsapp error: %s", e)
+            return False
+
+    def imessage(self, text: str) -> bool:
+        """iMessage/SMS via the Mac's Messages app (macOS only; first send prompts for Automation access)."""
+        if not self.env.imessage_to or platform.system() != "Darwin":
+            return False
+        script = (
+            'on run argv\n'
+            ' set theText to item 1 of argv\n'
+            ' set theTo to item 2 of argv\n'
+            ' tell application "Messages"\n'
+            '  set theService to 1st account whose service type = iMessage\n'
+            '  try\n'
+            '   set theBuddy to participant theTo of theService\n'
+            '   send theText to theBuddy\n'
+            '  on error\n'
+            '   set smsService to 1st account whose service type = SMS\n'
+            '   send theText to participant theTo of smsService\n'
+            '  end try\n'
+            ' end tell\n'
+            'end run'
+        ).replace("\\n", "\n")
+        try:
+            r = subprocess.run(["osascript", "-e", script, "--", text[:1500], self.env.imessage_to],
+                               capture_output=True, text=True, timeout=30)
+            if r.returncode != 0:
+                log.warning("imessage failed: %s", (r.stderr or "")[:200])
+            return r.returncode == 0
+        except Exception as e:
+            log.warning("imessage error: %s", e)
+            return False
+
     # ── high level ───────────────────────────────────────────────────────────
     def notify(self, title: str, text: str, urgent: bool = False, link: str | None = None,
                buttons: list[list[dict[str, str]]] | None = None) -> dict[str, bool]:
@@ -89,13 +138,15 @@ class Notifier:
         full = f"{title}\n{text}" + (f"\n{link}" if link else "")
         return {
             "telegram": self.telegram(full, buttons, urgent=urgent),
+            "whatsapp": self.whatsapp(full),
+            "imessage": self.imessage(full),
             "ntfy": self.ntfy(title, text, "urgent" if urgent else "default", link),
             "email": self.email(title, full),
         }
 
     def any_channel(self) -> bool:
         st = self.env.status()
-        return st["telegram"] or st["email"] or st["ntfy"]
+        return st["telegram"] or st["email"] or st["ntfy"] or st["whatsapp"] or st["imessage"]
 
 
 def approval_buttons(approval_id: int) -> list[list[dict[str, str]]]:

@@ -31,6 +31,9 @@ class Env:
     smtp_password: str = field(default_factory=lambda: os.getenv("SMTP_PASSWORD", "").strip())
     alert_email_to: str = field(default_factory=lambda: os.getenv("ALERT_EMAIL_TO", "").strip())
     ntfy_topic: str = field(default_factory=lambda: os.getenv("NTFY_TOPIC", "").strip())
+    whatsapp_phone: str = field(default_factory=lambda: os.getenv("WHATSAPP_PHONE", "").strip())
+    callmebot_apikey: str = field(default_factory=lambda: os.getenv("CALLMEBOT_APIKEY", "").strip())
+    imessage_to: str = field(default_factory=lambda: os.getenv("IMESSAGE_TO", "").strip())
     rakuten_imap_user: str = field(default_factory=lambda: (os.getenv("RAKUTEN_IMAP_USER") or os.getenv("SMTP_USER") or "").strip())
     rakuten_imap_password: str = field(default_factory=lambda: (os.getenv("RAKUTEN_IMAP_PASSWORD") or os.getenv("SMTP_PASSWORD") or "").strip())
     pax: dict[str, str] = field(default_factory=lambda: {
@@ -56,6 +59,8 @@ class Env:
             "telegram": bool(self.telegram_token and self.telegram_chat_id),
             "email": bool(self.smtp_host and self.smtp_user and self.smtp_password and self.alert_email_to),
             "ntfy": bool(self.ntfy_topic),
+            "whatsapp": bool(self.whatsapp_phone and self.callmebot_apikey),
+            "imessage": bool(self.imessage_to),
             "rakuten_imap": bool(self.rakuten_imap_user and self.rakuten_imap_password),
             "passenger": all(self.pax.get(k) for k in ("given_name", "family_name", "born_on", "email")),
         }

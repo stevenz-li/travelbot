@@ -27,8 +27,11 @@ ENV_PATH = ROOT / ".env"
 
 # Fields the setup wizard manages, grouped. (key, label, secret?, placeholder)
 SETUP_SECTIONS: list[tuple[str, str, str, list[tuple[str, str, bool, str]]]] = [
-    ("alerts", "Alerts", "Where deals and approval prompts reach you. Telegram gives you one-tap Approve/Skip; email and ntfy are plain notifications.", [
-        ("TELEGRAM_BOT_TOKEN", "Telegram bot token", True, "123456:ABC… from @BotFather"),
+    ("alerts", "Alerts", "Where deals and approval prompts reach you. iMessage needs no account (this Mac's Messages app sends it). WhatsApp uses the free CallMeBot gateway. Telegram adds one-tap Approve/Skip; email and ntfy are plain notifications.", [
+        ("IMESSAGE_TO", "iMessage / SMS to (your number or Apple ID)", False, "+12125550123 — zero setup on a Mac"),
+        ("WHATSAPP_PHONE", "WhatsApp number (CallMeBot)", False, "+12125550123"),
+        ("CALLMEBOT_APIKEY", "CallMeBot API key", True, "reply you get after messaging the bot"),
+        ("TELEGRAM_BOT_TOKEN", "Telegram bot token (optional)", True, "123456:ABC… from @BotFather"),
         ("TELEGRAM_CHAT_ID", "Telegram chat id", False, "use “Find my chat id” after messaging your bot"),
         ("ALERT_EMAIL_TO", "Email alerts to", False, "you@example.com"),
         ("SMTP_HOST", "SMTP host", False, "smtp.gmail.com"),
