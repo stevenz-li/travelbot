@@ -30,3 +30,12 @@ def test_cli_test_alert_without_channels(tmp_path, monkeypatch):
     from travelbot.config import Env
     monkeypatch.setattr(cli, "ENV", Env())
     assert main(["--db", str(tmp_path / "x.db"), "test-alert"]) == 1
+
+
+def test_scan_if_stale_skips_recent(tmp_path, capsys):
+    from travelbot.cli import main
+    db = str(tmp_path / "s.db")
+    assert main(["--db", db, "scan", "--demo", "--quiet"]) == 0
+    capsys.readouterr()
+    assert main(["--db", db, "scan", "--if-stale", "60", "--quiet", "--no-fares", "--no-awards", "--no-rakuten"]) == 0
+    assert "skipped" in capsys.readouterr().out

@@ -39,6 +39,12 @@ def cmd_scan(args: argparse.Namespace) -> int:
     from .scanner import Scanner, demo_award_fetcher, demo_fare_fetcher, demo_rakuten_fetcher
     db = _db(args)
     cfg = load_config(args.config, db)
+    if getattr(args, "if_stale", None):
+        from .scanner import last_scan_age_minutes
+        age = last_scan_age_minutes(db)
+        if age is not None and age < args.if_stale:
+            print(json.dumps({"skipped": f"last scan was {age:.0f} min ago (< {args.if_stale})"}))
+            return 0
     routes = None
     if args.route:
         o, d = args.route.upper().split("-")
