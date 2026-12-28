@@ -22,6 +22,25 @@ class GoogleBlocked(RuntimeError):
     (cloud VMs, GitHub Actions) or after too many rapid requests from one IP."""
 
 
+_debug_saved = False
+
+
+def _save_debug(html: str, tag: str) -> None:
+    """Keep the first unparseable page per process so a markup change can be diagnosed."""
+    global _debug_saved
+    if _debug_saved:
+        return
+    try:
+        from ..config import DATA_DIR
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        (DATA_DIR / "google_last_unparsed.html").write_text(html)
+        (DATA_DIR / "google_last_unparsed.txt").write_text(tag)
+        _debug_saved = True
+        log.warning("Google Flights page could not be parsed (%s); saved to data/google_last_unparsed.html", tag)
+    except Exception:
+        pass
+
+
 def _is_block_page(html: str) -> bool:
     h = html[:20000].lower()
     return ("unusual traffic" in h and "captcha" in h) or 'id="captcha-form"' in h or "recaptcha/enterprise.js" in h
@@ -58,7 +77,11 @@ def search(origin: str, dest: str, date: str, cabin: str = "economy", max_stops:
         if _is_block_page(html):
             raise GoogleBlocked("Google Flights is rate-limiting this IP (CAPTCHA page). "
                                 "Run from a residential connection, set GOOGLE_FLIGHTS_PROXY, or add TRAVELPAYOUTS_TOKEN.")
-        results = _parse(html)
+        try:
+            results = _parse(html)
+        except Exception as e:
+            _save_debug(html, f"{origin}-{dest}-{date}-{cabin}")
+            raise
     except GoogleBlocked:
         raise
     except Exception as e:
