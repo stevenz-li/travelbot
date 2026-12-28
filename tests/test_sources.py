@@ -117,8 +117,16 @@ def test_seats_aero_scan_budget():
 def test_rakuten_parse_store_html():
     r = rakuten.parse_store_html("expedia.com", "Expedia", '<div>Up to 10% Cash Back</div>')
     assert r.rate_pct == 10 and r.ok
-    r = rakuten.parse_store_html("x", "X", '{"cashBackRate":"4.5%"}')
-    assert r.rate_pct == 4.5
+    r = rakuten.parse_store_html("x", "X", '{"reward_amount":4.5,"reward_text":"4.50% Cash Back","reward_type":"Percentage"}')
+    assert r.rate_pct == 4.5 and r.rate_text == "4.50% Cash Back"
+    # real-page shape: site-wide "extra 10%" promo in <head> must NOT win over the store's own 3%
+    real = ('<html><head><title>Expedia Coupons, Promo Codes &amp; Up to 3% Cash Back | Rakuten</title>'
+            '<meta property="og:description" content="Join now for an extra 10% Cash Back boost."></head>'
+            '<body><script>{"reward_amount":3,"reward_text":"Up to 3.00% Cash Back","reward_type":"Percentage"}</script></body></html>')
+    r = rakuten.parse_store_html("expedia.com", "Expedia", real)
+    assert r.rate_pct == 3.0 and r.rate_text == "Up to 3% Cash Back"
+    r = rakuten.parse_store_html("x", "X", '<html><head><meta content="extra 10% Cash Back"></head><body>Get 4% Cash Back today</body></html>')
+    assert r.rate_pct == 4.0
     r = rakuten.parse_store_html("x", "X", "Earn $25 Cash Back")
     assert r.rate_pct is None and r.ok and "$25" in r.rate_text
     r = rakuten.parse_store_html("x", "X", "<html>nothing</html>")

@@ -24,12 +24,17 @@ log = logging.getLogger(__name__)
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/125.0 Safari/537.36")
 
-# Patterns seen on Rakuten store pages / JSON blobs. Ordered: most specific first.
-_RATE_PATTERNS = [
-    re.compile(r'"cashBack(?:Rate|Percent|Amount)?"\s*:\s*"?(\d+(?:\.\d+)?)\s*%', re.I),
-    re.compile(r'(?:up to\s+)?(\d+(?:\.\d+)?)\s*%\s*Cash\s*Back', re.I),
-    re.compile(r'\$(\d+(?:\.\d+)?)\s*Cash\s*Back', re.I),  # flat-dollar stores (returned as text only)
-]
+# Rakuten store pages are Next.js SSR; the store's own reward is embedded as
+# JSON ("reward_text":"Up to 3.00% Cash Back","reward_amount":3,"reward_type":"Percentage")
+# and repeated in <title>. Generic "N% Cash Back" text also appears in site-wide
+# promos (e.g. "extra 10% Cash Back boost"), so it is only a last resort.
+_REWARD_TEXT = re.compile(r'"reward_text"\s*:\s*"([^"]{0,60})"')
+_REWARD_AMOUNT = re.compile(r'"reward_amount"\s*:\s*"?(\d+(?:\.\d+)?)"?')
+_REWARD_TYPE = re.compile(r'"reward_type"\s*:\s*"([A-Za-z]+)"')
+_TITLE = re.compile(r"<title>([^<]*)</title>", re.I)
+_PCT = re.compile(r"(?:up to\s+)?(\d+(?:\.\d+)?)\s*%\s*cash\s*back", re.I)
+_FLAT = re.compile(r"\$(\d+(?:\.\d+)?)\s*cash\s*back", re.I)
+_WAS = re.compile(r"was\s+(\d+(?:\.\d+)?)\s*%", re.I)
 
 
 @dataclass
@@ -54,14 +59,49 @@ def fetch_store_rate(slug: str, label: str | None = None, timeout: int = 20) -> 
 
 
 def parse_store_html(slug: str, label: str, html: str) -> RakutenRate:
-    for i, pat in enumerate(_RATE_PATTERNS):
-        m = pat.search(html)
-        if m:
-            val = float(m.group(1))
-            if i == 2:  # flat $ — not a percentage
-                return RakutenRate(slug, label, None, f"${val:g} Cash Back")
-            return RakutenRate(slug, label, val, f"{val:g}% Cash Back")
+    # 1) structured reward JSON (most reliable)
+    m = _REWARD_TEXT.search(html)
+    if m:
+        text = m.group(1).replace("\\u003c", "<").replace("\\u003e", ">")
+        text = re.sub(r"<[^>]+>", "", text).strip()
+        pm = _PCT.search(text)
+        if pm:
+            return RakutenRate(slug, label, float(pm.group(1)), _clean(text))
+        fm = _FLAT.search(text)
+        if fm:
+            return RakutenRate(slug, label, None, _clean(text))
+        am, tm = _REWARD_AMOUNT.search(html), _REWARD_TYPE.search(html)
+        if am and tm and tm.group(1).lower().startswith("percent"):
+            return RakutenRate(slug, label, float(am.group(1)), f"{float(am.group(1)):g}% Cash Back")
+    # 2) <title> carries the store's headline rate
+    t = _TITLE.search(html)
+    if t:
+        pm = _PCT.search(t.group(1))
+        if pm:
+            return RakutenRate(slug, label, float(pm.group(1)), f"{float(pm.group(1)):g}% Cash Back")
+        fm = _FLAT.search(t.group(1))
+        if fm:
+            return RakutenRate(slug, label, None, f"${float(fm.group(1)):g} Cash Back")
+    # 3) last resort: first generic match outside <head> (skips site-wide promo meta tags)
+    body = html.split("</head>", 1)[-1]
+    pm = _PCT.search(body)
+    if pm:
+        return RakutenRate(slug, label, float(pm.group(1)), f"{float(pm.group(1)):g}% Cash Back")
+    fm = _FLAT.search(body)
+    if fm:
+        return RakutenRate(slug, label, None, f"${float(fm.group(1)):g} Cash Back")
     return RakutenRate(slug, label, None, "rate not found", ok=False)
+
+
+def previous_rate(html: str) -> float | None:
+    """Rakuten shows 'was N%' next to boosted rates."""
+    m = _WAS.search(html)
+    return float(m.group(1)) if m else None
+
+
+def _clean(text: str) -> str:
+    text = re.sub(r"\s+", " ", text).strip()
+    return re.sub(r"(\d+)\.00%", r"\1%", text)
 
 
 # ── balance via IMAP ───────────────────────────────────────────────────────────
