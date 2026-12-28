@@ -12,6 +12,9 @@ if [ ! -x .venv/bin/travelbot ]; then
   SKIP_POINTSYEAH="${SKIP_POINTSYEAH:-0}" bash scripts/install.sh || { echo; echo "Install failed. See messages above."; read -r -p "Press Enter to close."; exit 1; }
 fi
 source .venv/bin/activate
+# Stop any previous instance started from this folder, then make sure deps are current.
+pkill -f "travelbot serve" 2>/dev/null; pkill -f "travelbot bot" 2>/dev/null; pkill -f "scripts/run_local.sh" 2>/dev/null; sleep 1
+if command -v uv >/dev/null 2>&1; then uv pip install --quiet -e ".[dev]" 2>/dev/null || true; else python -m pip install --quiet -e ".[dev]" 2>/dev/null || true; fi
 mkdir -p data
 # Seed the dashboard with demo data once so it isn't empty on first open.
 if [ ! -f data/.demo_seeded ]; then
