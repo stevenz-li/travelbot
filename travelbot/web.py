@@ -153,14 +153,18 @@ def create_app(config_path: str | None = None, db_path: str | None = None) -> Fl
         Sec-Fetch-Site / Origin on form posts; same-origin or no-browser requests pass."""
         if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
             return None
-        sfs = request.headers.get("Sec-Fetch-Site")
-        if sfs and sfs not in ("same-origin", "none"):
-            abort(403)  # "same-site" would let another app on 127.0.0.1:<other port> post here
         origin = request.headers.get("Origin")
         if origin:
+            # Origin is set by every browser on a form POST and cannot be spoofed by another
+            # site: it must match this host exactly (port included — "same-site" from another
+            # app on 127.0.0.1:<other port> is still foreign).
             from urllib.parse import urlsplit
             if urlsplit(origin).netloc.lower() != request.host.lower():
                 abort(403)
+            return None
+        sfs = request.headers.get("Sec-Fetch-Site")
+        if sfs and sfs not in ("same-origin", "none"):
+            abort(403)
         return None
 
     @app.before_request
