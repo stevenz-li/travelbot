@@ -152,6 +152,8 @@ Noise caps: `max_pending_per_route` (2) and `max_proposals_per_run` (5). Without
 
 ## Running it 24/7
 
+Read [`docs/SECURITY.md`](docs/SECURITY.md) before exposing the dashboard beyond your machine.
+
 **Where to run it, in order of preference:**
 
 1. **Your Mac / a home connection** — `bash scripts/run_local.sh` or the launchd job below. Google Flights works here, so you get the full cash-fare picture plus awards, Rakuten and instant Telegram taps.
