@@ -99,3 +99,17 @@ def test_setup_page_masks_secrets(tmp_path, monkeypatch):
     c = web.create_app(db_path=str(tmp_path / "b.db")).test_client()
     body = c.get("/setup").get_data(as_text=True)
     assert "SECRETVALUE" not in body and "1234" in body
+
+
+def test_null_origin_same_origin_form_allowed_but_cross_site_blocked(tmp_path):
+    from travelbot.web import create_app
+    app = create_app(db_path=str(tmp_path / "t.db"))
+    c = app.test_client()
+    ok = c.post("/points/wallet", data={"chase_ur": "1"}, headers={"Origin": "null", "Sec-Fetch-Site": "same-origin"})
+    assert ok.status_code in (302, 200)
+    bad = c.post("/points/wallet", data={"chase_ur": "1"}, headers={"Origin": "null", "Sec-Fetch-Site": "cross-site"})
+    assert bad.status_code == 403
+    bad2 = c.post("/points/wallet", data={"chase_ur": "1"}, headers={"Origin": "null"})
+    assert bad2.status_code == 403
+    r = c.get("/?skip=1")
+    assert r.headers.get("Referrer-Policy") == "same-origin"

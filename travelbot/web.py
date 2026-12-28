@@ -156,7 +156,7 @@ def create_app(config_path: str | None = None, db_path: str | None = None) -> Fl
         if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
             return None
         origin = request.headers.get("Origin")
-        if origin:
+        if origin and origin != "null":
             # Origin is set by every browser on a form POST and cannot be spoofed by another
             # site: it must match this host exactly (port included — "same-site" from another
             # app on 127.0.0.1:<other port> is still foreign).
@@ -168,6 +168,11 @@ def create_app(config_path: str | None = None, db_path: str | None = None) -> Fl
         sfs = request.headers.get("Sec-Fetch-Site")
         if sfs and sfs not in ("same-origin", "none"):
             log.warning("blocked cross-site %s %s: Sec-Fetch-Site=%s", request.method, request.path, sfs)
+            abort(403)
+        if origin == "null" and not sfs:
+            # Opaque origin with no fetch metadata: can't prove it's ours. Modern browsers always send
+            # Sec-Fetch-Site; this only bites ancient browsers, which can use curl/CLI instead.
+            log.warning("blocked opaque-origin %s %s", request.method, request.path)
             abort(403)
         return None
 
@@ -181,7 +186,7 @@ def create_app(config_path: str | None = None, db_path: str | None = None) -> Fl
         nonce = getattr(request, "csp_nonce", "")
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("X-Frame-Options", "DENY")
-        resp.headers.setdefault("Referrer-Policy", "no-referrer")
+        resp.headers.setdefault("Referrer-Policy", "same-origin")
         resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         resp.headers.setdefault("Cache-Control", "no-store")
         resp.headers.setdefault("Content-Security-Policy",
