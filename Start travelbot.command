@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Double-click me on a Mac. First run installs everything; every run starts the
+# dashboard + Telegram bot + scanner and opens the dashboard in your browser.
+cd "$(dirname "$0")"
+clear
+echo "✈︎ travelbot"
+echo
+if [ ! -x .venv/bin/travelbot ]; then
+  echo "First run — installing (1–3 minutes)…"
+  echo
+  SKIP_POINTSYEAH="${SKIP_POINTSYEAH:-0}" bash scripts/install.sh || { echo; echo "Install failed. See messages above."; read -r -p "Press Enter to close."; exit 1; }
+fi
+source .venv/bin/activate
+mkdir -p data
+# Seed the dashboard with demo data once so it isn't empty on first open.
+if [ ! -f data/.demo_seeded ]; then
+  travelbot scan --demo --quiet >/dev/null 2>&1 && touch data/.demo_seeded
+fi
+( sleep 3; open "http://127.0.0.1:${PORT:-8787}" ) &
+echo
+echo "Leave this window open to keep the watch running (Ctrl-C stops it)."
+echo "For always-on even after reboot: bash scripts/install_launchd.sh"
+echo
+exec bash scripts/run_local.sh

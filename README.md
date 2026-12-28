@@ -18,6 +18,8 @@ travelbot scans cash fares and award seats out of your home airports (defaults: 
 
 ## 5-minute quick start
 
+**Mac, zero terminal:** clone the repo, then double-click **`Start travelbot.command`** in the folder. It installs, seeds the dashboard, opens it in your browser, and keeps the watch running while the window is open. For always-on after reboots run `bash scripts/install_launchd.sh`.
+
 ```bash
 git clone https://github.com/<you>/travelbot.git && cd travelbot
 bash scripts/install.sh          # venv + deps + .env + (optional) PointsYeah bridge
