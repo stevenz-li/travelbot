@@ -61,7 +61,7 @@ scan:
   max_stops: 1
   stagger_seconds: 5.0              # politeness delay between Google Flights calls
   google_max_requests_per_run: 30   # rotating slice per scan (~2.5 min). Bursting gets you a verification page.
-  google_backoff_hours: 3           # after a verification page, leave Google alone this long
+  google_backoff_hours: 2           # after a verification page, leave Google alone this long
   google_flights: true              # set false to rely only on Travelpayouts (e.g. in the cloud)
   travelpayouts_max_calls_per_run: 400  # free Data API allows 600/hr
   seats_aero_max_calls_per_run: 150 # Pro API allows 1000/day (only if you add the paid key)
