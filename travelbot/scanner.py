@@ -49,7 +49,7 @@ class Scanner:
                  fare_fetcher: Callable[..., list[FareQuote]] | None = None,
                  award_fetcher: Callable[..., list[AwardQuote]] | None = None,
                  rakuten_fetcher: Callable[[str, str], RakutenRate] | None = None,
-                 notify: bool = True):
+                 notify: bool = True, demo: bool = False):
         self.db, self.cfg, self.env = db, cfg, env or ENV
         self.notifier = notifier or Notifier(self.env, cfg)
         self.buyer = AutoBuyer(db, cfg, self.env, self.notifier)
@@ -57,6 +57,7 @@ class Scanner:
         self.award_fetcher = award_fetcher or self._default_award_fetcher
         self.rakuten_fetcher = rakuten_fetcher or fetch_store_rate
         self.notify = notify
+        self.demo = demo
         self.errors: list[str] = []
 
     # default fetchers ---------------------------------------------------------
@@ -189,7 +190,7 @@ class Scanner:
             deal_id = self.db.record_deal(kind="fare", tier=v.tier, origin=q.origin, destination=q.destination,
                                           depart_date=q.depart_date, cabin=q.cabin, price=q.price, baseline=v.baseline,
                                           ratio=v.ratio, z=v.z, score=sc, summary=summary, dedupe_key=key,
-                                          details={"reasons": v.reasons, "airline": q.airline, "stops": q.stops,
+                                          details={"demo": self.demo, "reasons": v.reasons, "airline": q.airline, "stops": q.stops,
                                                    "booking_url": q.booking_url, "cents_per_mile": v.cents_per_mile,
                                                    "origin_group": _group(self.cfg, q.origin),
                                                    "pointsyeah_url": pointsyeah.deep_link(q.origin, q.destination, q.depart_date, q.cabin.title())})
@@ -238,7 +239,7 @@ class Scanner:
                                           depart_date=q.depart_date, cabin=q.cabin, price=q.miles, baseline=cash,
                                           ratio=None, z=None, score=(rec.cpp or 0) * 10 * _w(self.cfg, q.origin),
                                           summary=summary, dedupe_key=key,
-                                          details={"program": q.program, "cpp": rec.cpp, "verdict": rec.verdict,
+                                          details={"demo": self.demo, "program": q.program, "cpp": rec.cpp, "verdict": rec.verdict,
                                                    "funding": [o.__dict__ for o in rec.options[:3]], "seats": q.seats, "direct": q.direct,
                                                    "source": q.source, "pointsyeah_url": pointsyeah.deep_link(q.origin, q.destination, q.depart_date, q.cabin.title()),
                                                    "seats_aero_url": pointsyeah.seats_aero_free_link(q.origin, q.destination, q.depart_date)})
@@ -271,7 +272,8 @@ class Scanner:
         for st in rk.get("stores", []):
             rate = self.rakuten_fetcher(st["slug"], st.get("label", st["slug"]))
             hist = self.db.rakuten_history(st["slug"], 30)
-            self.db.record_rakuten_rate(store=st["slug"], label=rate.label, rate_pct=rate.rate_pct, rate_text=rate.rate_text, ok=int(rate.ok))
+            self.db.record_rakuten_rate(store=st["slug"], label=rate.label, rate_pct=rate.rate_pct,
+                                        rate_text=(rate.rate_text + " (demo)") if self.demo else rate.rate_text, ok=int(rate.ok))
             if rate.rate_pct is None:
                 continue
             hit, why = evaluate_rakuten(rate.rate_pct, hist, float(st.get("alert_at_pct", 999)), float(rk.get("spike_multiplier", 2.0)))
@@ -282,7 +284,7 @@ class Scanner:
                 continue
             summary = f"🛍 Rakuten {rate.label}: {rate.rate_text} — {why}"
             deal_id = self.db.record_deal(kind="rakuten", tier="rate_spike", price=rate.rate_pct, summary=summary, dedupe_key=key,
-                                          details={"store": st["slug"], "url": f"https://www.rakuten.com/{st['slug']}"})
+                                          details={"demo": self.demo, "store": st["slug"], "url": f"https://www.rakuten.com/{st['slug']}"})
             found += 1
             if self.notify:
                 res = self.notifier.notify("🛍 Rakuten rate spike", summary, link=f"https://www.rakuten.com/{st['slug']}")
@@ -378,13 +380,26 @@ def run_demo(db: DB, cfg: dict, seed: int = 7, notify: bool = False, baseline_pa
     if int(db.kv_get("demo_seeded", 0)) < baseline_passes:
         for i in range(baseline_passes):
             Scanner(db, cfg, env, fare_fetcher=demo_fare_fetcher(seed=seed * 100 + i), award_fetcher=demo_award_fetcher,
-                    rakuten_fetcher=demo_rakuten_fetcher, notify=False).run(routes=routes, **run_kw)
+                    rakuten_fetcher=demo_rakuten_fetcher, notify=False, demo=True).run(routes=routes, **run_kw)
         db.kv_set("demo_seeded", baseline_passes)
     sc = Scanner(db, cfg, env, fare_fetcher=demo_fare_fetcher(seed=seed), award_fetcher=demo_award_fetcher,
-                 rakuten_fetcher=demo_rakuten_fetcher, notify=notify)
+                 rakuten_fetcher=demo_rakuten_fetcher, notify=notify, demo=True)
     res = sc.run(routes=routes, **run_kw)
     res["demo"] = True
     return res
+
+
+def purge_demo(db: DB) -> dict[str, int]:
+    """Remove everything a demo scan wrote, leaving real observations untouched."""
+    out: dict[str, int] = {}
+    with db.tx() as c:
+        out["approvals"] = c.execute("DELETE FROM approvals WHERE deal_id IN (SELECT id FROM deals WHERE details LIKE '%\"demo\": true%')").rowcount
+        out["deals"] = c.execute("DELETE FROM deals WHERE details LIKE '%\"demo\": true%'").rowcount
+        out["fares"] = c.execute("DELETE FROM fares WHERE source='demo'").rowcount
+        out["awards"] = c.execute("DELETE FROM awards WHERE source='demo'").rowcount
+        out["rakuten_rates"] = c.execute("DELETE FROM rakuten_rates WHERE rate_text LIKE '% (demo)'").rowcount
+        c.execute("DELETE FROM kv WHERE k='demo_seeded'")
+    return out
 
 
 def demo_rakuten_fetcher(slug: str, label: str) -> RakutenRate:

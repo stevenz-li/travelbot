@@ -405,7 +405,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:500}
     </table></div>
     {% else %}<div class="empty"><b>No fares yet</b>Run a scan to start building history.</div>{% endif %}
   </div>
-  <script>
+  <script nonce="{{ csp_nonce }}">
   (async()=>{const els=[...document.querySelectorAll('svg.spark')].slice(0,200);const cache={};
    const draw=async s=>{const k=`${s.dataset.o}|${s.dataset.d}|${s.dataset.c}`;try{cache[k]=cache[k]||fetch(`/api/series?origin=${s.dataset.o}&dest=${s.dataset.d}&cabin=${s.dataset.c}`).then(r=>r.json());const pts=await cache[k];if(pts.length<2){s.innerHTML=`<circle cx="55" cy="13" r="3" fill="var(--ink3)"/><title>one day of history so far</title>`;return;}
     const ys=pts.map(p=>p.p),lo=Math.min(...ys),hi=Math.max(...ys);const path=pts.map((p,i)=>`${i?'L':'M'}${(i/(pts.length-1))*108+1},${hi===lo?13:24-((p.p-lo)/(hi-lo))*22}`).join(' ');
@@ -473,7 +473,8 @@ details summary{cursor:pointer;color:var(--accent);font-weight:500}
         <ul class="steps">
           {% for k,v in status.items() %}<li><span class="st {{ 'ok' if v }}"></span><span>{{ {'travelpayouts':'Travelpayouts (free cloud fare data)','pointsyeah':'PointsYeah (free award search)','seats_aero':'Seats.aero (paid award API)','duffel':'Duffel booking','duffel_live':'Duffel live token — real purchases','telegram':'Telegram','whatsapp':'WhatsApp (CallMeBot)','imessage':'iMessage from this Mac','email':'Email','ntfy':'ntfy push','rakuten_imap':'Rakuten balance via inbox','passenger':'Passenger details'}.get(k,k) }}</span></li>{% endfor %}
         </ul>
-        <form method="post" action="/settings/test-alert" style="margin-top:12px"><button class="btn">Send a test alert</button></form>
+        <form method="post" action="/settings/test-alert" style="margin-top:12px;display:inline"><button class="btn">Send a test alert</button></form>
+        <form method="post" action="/settings/purge-demo" style="margin-top:12px;display:inline;margin-left:8px"><button class="btn" title="Removes every fare, award, deal and approval created by Demo scans; real data stays.">Clear demo data</button></form>
       </div>
       <div class="card flat">
         <h2>This install</h2>
@@ -541,7 +542,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:500}
       </div>
     </div>
   </div>
-  <script>
+  <script nonce="{{ csp_nonce }}">
   // Clear a masked secret on focus so typing replaces it instead of appending.
   document.querySelectorAll('input[data-secret]').forEach(i=>{i.addEventListener('focus',()=>{if(/^•+/.test(i.value)){i.dataset.prev=i.value;i.value='';i.type='password';}});
     i.addEventListener('blur',()=>{if(i.value===''&&i.dataset.prev){i.value=i.dataset.prev;i.type='text';}});});

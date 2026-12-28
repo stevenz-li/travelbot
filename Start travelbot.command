@@ -16,10 +16,6 @@ source .venv/bin/activate
 pkill -f "scripts/run_local.sh" 2>/dev/null; pkill -f "travelbot serve" 2>/dev/null; pkill -f "travelbot bot" 2>/dev/null; pkill -f "travelbot scan" 2>/dev/null; sleep 1
 if command -v uv >/dev/null 2>&1; then uv pip install --quiet -e ".[dev]" 2>/dev/null || true; else python -m pip install --quiet -e ".[dev]" 2>/dev/null || true; fi
 mkdir -p data
-# Seed the dashboard with demo data once so it isn't empty on first open.
-if [ ! -f data/.demo_seeded ]; then
-  travelbot scan --demo --quiet >/dev/null 2>&1 && touch data/.demo_seeded
-fi
 ( sleep 3; open "http://127.0.0.1:${PORT:-8787}" ) &
 echo
 echo "Leave this window open to keep the watch running (Ctrl-C stops it)."

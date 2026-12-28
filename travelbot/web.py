@@ -74,8 +74,15 @@ def _mask(v: str) -> str:
     return ("•" * 8) + v[-4:] if len(v) > 4 else "•" * len(v)
 
 
+def _clean_env_value(v: str) -> str:
+    """One line, no control characters: a value with a newline could otherwise
+    define extra keys in .env."""
+    return "".join(ch for ch in (v or "") if ch.isprintable()).strip()
+
+
 def _env_quote(v: str) -> str:
     """Quote values dotenv would otherwise mis-parse (spaces, #, quotes)."""
+    v = _clean_env_value(v)
     if v and any(ch in v for ch in " #'\"\t"):
         return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
     return v
@@ -113,6 +120,7 @@ def write_env_file(values: dict[str, str]) -> None:
     except Exception:
         pass
     for k, v in values.items():  # make the running process see it
+        v = _clean_env_value(v)
         if v:
             os.environ[k] = v
         else:
@@ -146,14 +154,37 @@ def create_app(config_path: str | None = None, db_path: str | None = None) -> Fl
         if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
             return None
         sfs = request.headers.get("Sec-Fetch-Site")
-        if sfs and sfs not in ("same-origin", "same-site", "none"):
-            abort(403)
+        if sfs and sfs not in ("same-origin", "none"):
+            abort(403)  # "same-site" would let another app on 127.0.0.1:<other port> post here
         origin = request.headers.get("Origin")
         if origin:
             from urllib.parse import urlsplit
-            if urlsplit(origin).netloc.split(":")[0] not in (request.host.split(":")[0], "localhost", "127.0.0.1"):
+            if urlsplit(origin).netloc.lower() != request.host.lower():
                 abort(403)
         return None
+
+    @app.before_request
+    def _csp_nonce():
+        import secrets
+        request.csp_nonce = secrets.token_urlsafe(16)  # type: ignore[attr-defined]
+
+    @app.after_request
+    def _security_headers(resp):
+        nonce = getattr(request, "csp_nonce", "")
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("Referrer-Policy", "no-referrer")
+        resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        resp.headers.setdefault("Cache-Control", "no-store")
+        resp.headers.setdefault("Content-Security-Policy",
+            "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; "
+            f"script-src 'nonce-{nonce}'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'")
+        return resp
+
+    @app.context_processor
+    def _inject_nonce():
+        return {"csp_nonce": getattr(request, "csp_nonce", "")}
 
     def env() -> Env:
         return state["env"]
@@ -268,6 +299,12 @@ def create_app(config_path: str | None = None, db_path: str | None = None) -> Fl
                 "hold_first": f.get("hold_first") == "on"}
         db.kv_set("autobuy_override", over)
         return redirect(url_for("settings", msg="Saved."))
+
+    @app.post("/settings/purge-demo")
+    def purge_demo_route():
+        from .scanner import purge_demo
+        res = purge_demo(db)
+        return redirect(url_for("settings", msg=f"Demo data removed: {res}"))
 
     @app.post("/settings/test-alert")
     def test_alert():

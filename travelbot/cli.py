@@ -2,6 +2,7 @@
 
   scan            run one full scan (fares + awards + rakuten) and notify
   scan --demo     same pipeline on synthetic data (no keys, no network)
+  purge-demo      remove the synthetic demo data again
   serve           start the local web dashboard (http://127.0.0.1:8787)
   bot             run the Telegram approve/skip loop continuously
   approve <id>    approve a pending purchase from the terminal
@@ -82,6 +83,12 @@ def cmd_bot(args: argparse.Namespace) -> int:
 def cmd_decide(args: argparse.Namespace) -> int:
     db = _db(args); buyer = AutoBuyer(db, load_config(args.config, db))
     print(json.dumps(buyer.decide(args.id, args.cmd), indent=2))
+    return 0
+
+
+def cmd_purge_demo(args: argparse.Namespace) -> int:
+    from .scanner import purge_demo
+    print(json.dumps(purge_demo(_db(args))))
     return 0
 
 
@@ -179,6 +186,7 @@ def main(argv: list[str] | None = None) -> int:
     for c in ("approve", "skip"):
         s = sub.add_parser(c); s.add_argument("id", type=int); s.set_defaults(fn=cmd_decide)
     sub.add_parser("pending").set_defaults(fn=cmd_pending)
+    sub.add_parser("purge-demo", help="remove synthetic demo data from the database").set_defaults(fn=cmd_purge_demo)
     s = sub.add_parser("deals"); s.add_argument("-n", type=int, default=20); s.set_defaults(fn=cmd_deals)
     sub.add_parser("status").set_defaults(fn=cmd_status)
     sub.add_parser("telegram-setup").set_defaults(fn=cmd_telegram_setup)
@@ -187,6 +195,9 @@ def main(argv: list[str] | None = None) -> int:
 
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    # HTTP client debug logs print full request URLs — the Telegram bot token lives in its URL path.
+    for noisy in ("urllib3", "requests", "primp"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     _quiet_sigpipe()
     try:
         return int(args.fn(args) or 0)

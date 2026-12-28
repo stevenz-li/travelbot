@@ -146,3 +146,19 @@ def test_fetcher_exception_is_recorded(db, cfg, env, notifier):
 def test_default_award_fetcher_without_sources(db, cfg, env, notifier):
     sc = Scanner(db, cfg, env, notifier, notify=False)
     assert sc._default_award_fetcher([("EWR", "LIS")], "2027-01-01", "2027-02-01") == []
+
+
+def test_purge_demo_removes_only_demo_rows(db, cfg):
+    from travelbot.scanner import Scanner, demo_award_fetcher, demo_fare_fetcher, demo_rakuten_fetcher, purge_demo, run_demo
+    from travelbot.sources.base import FareQuote
+    run_demo(db, cfg, notify=False, baseline_passes=2, routes=[("EWR", "LIS")])
+    # one real observation
+    Scanner(db, cfg, fare_fetcher=lambda pairs: [FareQuote("EWR", "LIS", "2027-03-01", "economy", 500.0, source="google_flights")],
+            award_fetcher=lambda r, s, e: [], rakuten_fetcher=demo_rakuten_fetcher, notify=False).run(routes=[("EWR", "LIS")], rakuten=False)
+    assert db.one("SELECT COUNT(*) n FROM fares WHERE source='demo'")["n"] > 0
+    res = purge_demo(db)
+    assert res["fares"] > 0
+    assert db.one("SELECT COUNT(*) n FROM fares WHERE source='demo'")["n"] == 0
+    assert db.one("SELECT COUNT(*) n FROM fares WHERE source='google_flights'")["n"] == 1
+    assert db.one("SELECT COUNT(*) n FROM deals WHERE details LIKE '%\"demo\": true%'")["n"] == 0
+    assert db.one("SELECT COUNT(*) n FROM rakuten_rates WHERE rate_text LIKE '% (demo)'")["n"] == 0

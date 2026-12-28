@@ -126,6 +126,11 @@ class DB:
         self.path = Path(path) if path else DB_PATH
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(self.path, check_same_thread=False)
+        try:  # booking refs, emails and phone numbers live here — owner-only
+            import os
+            os.chmod(self.path, 0o600)
+        except Exception:
+            pass
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
         self.conn.commit()
@@ -303,7 +308,7 @@ class DB:
         self.exec(f"UPDATE runs SET finished_at=?, {sets} WHERE id=?", [utcnow(), *fields.values(), run_id])
 
     def last_runs(self, n: int = 10) -> list[dict[str, Any]]:
-        return self.rows("SELECT * FROM runs ORDER BY started_at DESC LIMIT ?", (n,))
+        return self.rows("SELECT * FROM runs ORDER BY id DESC LIMIT ?", (n,))
 
     def stats(self) -> dict[str, Any]:
         return {
