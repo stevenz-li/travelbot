@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "travelbot"
+version = "1.0.0"
+description = "Fare & award tracker with anomaly detection, points engine, approval-gated auto-buy, and a Rakuten cash-back tracker."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+  "fast-flights>=3.1.0",
+  "requests>=2.31",
+  "PyYAML>=6.0",
+  "python-dotenv>=1.0",
+  "Flask>=3.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+travelbot = "travelbot.cli:main"
+
+[tool.setuptools]
+packages = ["travelbot", "travelbot.sources"]
+
+[tool.setuptools.package-data]
+travelbot = ["templates/*.html", "templates/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

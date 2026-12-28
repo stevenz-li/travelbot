@@ -1,0 +1,169 @@
+# ── travelbot configuration ───────────────────────────────────────────────────
+# Everything the bot does is driven from this file. Edit freely; no code changes.
+
+origins:
+  # weight: 1.0 = neutral. Higher = prefer. Used to break ties between
+  # equivalent deals from different home airports.
+  LAX: { weight: 1.00, label: "Los Angeles" }
+  PHL: { weight: 1.00, label: "Philadelphia" }
+  EWR: { weight: 1.15, label: "Newark (Amtrak-friendly)" }
+  JFK: { weight: 0.95, label: "JFK" }
+  LGA: { weight: 0.90, label: "LaGuardia" }
+
+# Cities grouped so "NYC" deals compare against each other and the Amtrak
+# bonus is only applied once.
+origin_groups:
+  NYC: [EWR, JFK, LGA]
+
+# Where to look. Add/remove freely. Region tags drive the cabin + award logic.
+destinations:
+  # Europe
+  - { code: LHR, region: europe }
+  - { code: CDG, region: europe }
+  - { code: FCO, region: europe }
+  - { code: BCN, region: europe }
+  - { code: LIS, region: europe }
+  - { code: AMS, region: europe }
+  - { code: DUB, region: europe }
+  - { code: ATH, region: europe }
+  # Asia
+  - { code: NRT, region: asia }
+  - { code: HND, region: asia }
+  - { code: ICN, region: asia }
+  - { code: TPE, region: asia }
+  - { code: BKK, region: asia }
+  - { code: SIN, region: asia }
+  - { code: HKG, region: asia }
+  # Oceania / Middle East / Africa
+  - { code: SYD, region: oceania }
+  - { code: AKL, region: oceania }
+  - { code: DXB, region: middle_east }
+  - { code: DOH, region: middle_east }
+  - { code: JNB, region: africa }
+  # Americas
+  - { code: CUN, region: americas }
+  - { code: SJO, region: americas }
+  - { code: LIM, region: americas }
+  - { code: GRU, region: americas }
+  - { code: EZE, region: americas }
+  - { code: HNL, region: domestic_long }
+  - { code: SJU, region: americas }
+
+cabins: [economy, business]
+
+# Date windows the scanner samples each run. The bot rotates through
+# departure dates so a full history builds up within a few days.
+scan:
+  days_ahead_min: 14
+  days_ahead_max: 240
+  dates_per_route_per_run: 4        # keep total request volume civil
+  trip: one-way                     # one-way makes mistake fares easiest to spot
+  max_stops: 1
+  stagger_seconds: 1.5              # politeness delay between Google Flights calls
+  google_flights: true              # set false to rely only on Travelpayouts (e.g. in the cloud)
+  travelpayouts_max_calls_per_run: 400  # free Data API allows 600/hr
+  seats_aero_max_calls_per_run: 150 # Pro API allows 1000/day (only if you add the paid key)
+  pointsyeah_max_searches_per_run: 6 # each live search takes 30-90s; routes rotate between runs
+  # Routes to prioritise for award searches (checked first every run). Others rotate.
+  award_priority_routes: [EWR-LIS, EWR-LHR, JFK-CDG, LAX-NRT, LAX-HND, PHL-DUB, EWR-FCO, LAX-SYD]
+
+# ── Anomaly detection ────────────────────────────────────────────────────────
+anomaly:
+  history_days: 45                  # rolling window for the baseline
+  min_samples: 6                    # need this many observations before flagging
+  deal_ratio: 0.70                  # price <= 70% of rolling median  -> DEAL
+  steal_ratio: 0.50                 # price <= 50% of median          -> STEAL
+  mistake_ratio: 0.33               # price <= 33% of median          -> likely MISTAKE FARE
+  mad_z_threshold: -3.0             # robust z-score cutoff (median absolute deviation)
+  # Absolute sanity floors in USD per great-circle mile, by cabin. Anything below
+  # this is flagged as a mistake fare even with no history yet.
+  cents_per_mile_floor:
+    economy: 2.2
+    business: 5.5
+  # Hard caps: ignore anything above these so a "deal" is never a $3k economy seat.
+  max_price_to_alert:
+    economy: 900
+    business: 2800
+
+# ── Points / redemption engine ──────────────────────────────────────────────
+points:
+  # Your balances. Update anytime; the dashboard shows what each can buy.
+  wallet:
+    chase_ur: 0
+    amex_mr: 0
+    capital_one: 0
+    citi_ty: 0
+    bilt: 0
+    united: 0
+    american: 0
+    delta: 0
+    alaska: 0
+  # Cents-per-point baselines (what a point should be worth to be worth using).
+  # Below this, pay cash and keep the points.
+  baseline_cpp:
+    chase_ur: 1.5      # 1.5 via portal w/ Sapphire Preferred; 2.0 w/ Reserve
+    amex_mr: 1.2
+    capital_one: 1.0
+    citi_ty: 1.0
+    bilt: 1.25
+    united: 1.2
+    american: 1.4
+    delta: 1.1
+    alaska: 1.4
+  # Only flag an award when cpp beats baseline by this multiple.
+  great_redemption_multiplier: 1.5
+  # Portal cash-booking rates (for "just use the portal" comparisons).
+  portal_cpp:
+    chase_ur: 1.5
+    amex_mr: 1.0
+    capital_one: 1.0
+    citi_ty: 1.0
+    bilt: 1.25
+
+# ── Approval-gated auto-buy ─────────────────────────────────────────────────
+autobuy:
+  enabled: true                     # create approval requests
+  # 'approve' = wait for your one-tap Approve (recommended).
+  # 'instant' = book without asking when ALL instant_* conditions are met.
+  #             Off by default. Read README before enabling.
+  mode: approve
+  trigger_tier: steal               # deal | steal | mistake
+  max_price_usd: 650                # never auto-propose anything above this
+  hold_first: true                  # try a free hold (where airline offers) before paying
+  approval_ttl_minutes: 90          # pending approvals expire after this
+  max_pending_per_route: 2          # noise cap: open approvals per origin→dest+cabin
+  max_proposals_per_run: 5          # noise cap: new approvals per scan
+  instant_max_price_usd: 300
+  instant_tiers: [mistake]
+  instant_cabins: [economy, business]
+  instant_min_days_ahead: 21
+
+# ── Rakuten cash-back tracker ───────────────────────────────────────────────
+rakuten:
+  enabled: true
+  # Stores to watch (Rakuten slug = the store URL tail, e.g. rakuten.com/expedia.com)
+  stores:
+    - { slug: expedia.com,        label: Expedia,          alert_at_pct: 8 }
+    - { slug: hotels.com,         label: Hotels.com,       alert_at_pct: 8 }
+    - { slug: booking.com,        label: Booking.com,      alert_at_pct: 6 }
+    - { slug: priceline.com,      label: Priceline,        alert_at_pct: 6 }
+    - { slug: vrbo.com,           label: Vrbo,             alert_at_pct: 5 }
+    - { slug: marriott.com,       label: Marriott,         alert_at_pct: 6 }
+    - { slug: hyatt.com,          label: Hyatt,            alert_at_pct: 5 }
+    - { slug: ihg.com,            label: IHG,              alert_at_pct: 6 }
+    - { slug: hilton.com,         label: Hilton,           alert_at_pct: 5 }
+    - { slug: united.com,         label: United,           alert_at_pct: 2 }
+    - { slug: delta.com,          label: Delta,            alert_at_pct: 2 }
+    - { slug: jetblue.com,        label: JetBlue,          alert_at_pct: 3 }
+    - { slug: amtrak.com,         label: Amtrak,           alert_at_pct: 3 }
+    - { slug: agoda.com,          label: Agoda,            alert_at_pct: 8 }
+    - { slug: rentalcars.com,     label: Rentalcars,       alert_at_pct: 6 }
+  # Also alert whenever a store jumps to >= 2x its own 30-day median.
+  spike_multiplier: 2.0
+
+# ── Alerts ──────────────────────────────────────────────────────────────────
+alerts:
+  min_tier_to_notify: deal          # deal | steal | mistake
+  award_alerts: true
+  quiet_hours_local: { start: 0, end: 7, tz: America/Los_Angeles }  # mistakes bypass quiet hours
+  dedupe_hours: 12                  # don't re-alert same route+date+price within this window

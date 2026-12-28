@@ -1,0 +1,47 @@
+services:
+  dashboard:
+    build: .
+    image: travelbot:latest
+    container_name: travelbot-dashboard
+    env_file: .env
+    environment:
+      TRAVELBOT_DATA_DIR: /app/data
+    volumes:
+      - ./data:/app/data
+      - ./config.yaml:/app/config.yaml:ro
+    ports:
+      - "8787:8787"
+    restart: unless-stopped
+
+  scanner:
+    image: travelbot:latest
+    container_name: travelbot-scanner
+    depends_on: [dashboard]
+    env_file: .env
+    environment:
+      TRAVELBOT_DATA_DIR: /app/data
+      SCAN_INTERVAL_MIN: ${SCAN_INTERVAL_MIN:-120}
+    volumes:
+      - ./data:/app/data
+      - ./config.yaml:/app/config.yaml:ro
+    # scan, then sleep SCAN_INTERVAL_MIN minutes, forever. Also drains Telegram taps each pass.
+    command: >
+      sh -c 'while true; do travelbot scan || true; sleep $$(( ${SCAN_INTERVAL_MIN:-120} * 60 )); done'
+    restart: unless-stopped
+
+  # Optional: long-poll Telegram so Approve/Skip taps are handled instantly
+  # (otherwise they're processed at the start of each scan). Enable with:
+  #   docker compose --profile bot up -d
+  bot:
+    image: travelbot:latest
+    container_name: travelbot-bot
+    profiles: [bot]
+    depends_on: [dashboard]
+    env_file: .env
+    environment:
+      TRAVELBOT_DATA_DIR: /app/data
+    volumes:
+      - ./data:/app/data
+      - ./config.yaml:/app/config.yaml:ro
+    command: ["travelbot", "bot"]
+    restart: unless-stopped

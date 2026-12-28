@@ -1,0 +1,109 @@
+"""Cash-fare scanning via Google Flights (fast-flights library).
+
+No API key required. Volume is kept low and staggered — this is a personal
+tracker, not a crawler. Fails soft: any error returns [] and is logged."""
+
+from __future__ import annotations
+
+import logging
+import os
+import time
+from typing import Iterable
+
+from .base import FareQuote
+
+log = logging.getLogger(__name__)
+
+_SEAT = {"economy": "economy", "premium-economy": "premium-economy", "business": "business", "first": "first"}
+
+
+class GoogleBlocked(RuntimeError):
+    """Google served its 'unusual traffic' CAPTCHA page. Happens on datacenter IPs
+    (cloud VMs, GitHub Actions) or after too many rapid requests from one IP."""
+
+
+def _is_block_page(html: str) -> bool:
+    h = html[:20000].lower()
+    return ("unusual traffic" in h and "captcha" in h) or 'id="captcha-form"' in h or "recaptcha/enterprise.js" in h
+
+
+def _booking_url(origin: str, dest: str, date: str, cabin: str) -> str:
+    # Plain Google Flights deep link; opens the same search for a human.
+    cab = {"economy": "", "business": " business class", "first": " first class"}.get(cabin, "")
+    q = f"flights from {origin} to {dest} on {date}{cab} one way".replace(" ", "%20")
+    return f"https://www.google.com/travel/flights?q={q}"
+
+
+def search(origin: str, dest: str, date: str, cabin: str = "economy", max_stops: int | None = 1,
+           proxy: str | None = None) -> list[FareQuote]:
+    try:
+        from fast_flights import FlightQuery, Passengers, create_query, fetch_flights_html  # lazy import
+        from fast_flights.parser import parse as _parse
+    except Exception as e:  # pragma: no cover
+        log.warning("fast-flights not installed: %s", e)
+        return []
+
+    proxy = proxy or os.environ.get("GOOGLE_FLIGHTS_PROXY") or None
+    try:
+        q = create_query(
+            flights=[FlightQuery(date=date, from_airport=origin, to_airport=dest, max_stops=max_stops)],
+            seat=_SEAT.get(cabin, "economy"),
+            trip="one-way",
+            passengers=Passengers(adults=1),
+            currency="USD",
+            language="en-US",
+            hide_separate_and_self_transfer=True,
+        )
+        html = fetch_flights_html(q, proxy=proxy)
+        if _is_block_page(html):
+            raise GoogleBlocked("Google Flights is rate-limiting this IP (CAPTCHA page). "
+                                "Run from a residential connection, set GOOGLE_FLIGHTS_PROXY, or add TRAVELPAYOUTS_TOKEN.")
+        results = _parse(html)
+    except GoogleBlocked:
+        raise
+    except Exception as e:
+        log.info("google flights %s-%s %s %s: %s", origin, dest, date, cabin, type(e).__name__)
+        return []
+
+    out: list[FareQuote] = []
+    for r in results or []:
+        try:
+            price = float(getattr(r, "price", 0) or 0)
+            if price <= 0:
+                continue
+            legs = getattr(r, "flights", []) or []
+            airline = ", ".join(getattr(r, "airlines", []) or []) or (legs[0].airline if legs and hasattr(legs[0], "airline") else "")
+            dur = sum(int(getattr(l, "duration", 0) or 0) for l in legs)
+            out.append(FareQuote(
+                origin=origin, destination=dest, depart_date=date, cabin=cabin,
+                price=price, currency="USD", airline=airline, stops=max(len(legs) - 1, 0),
+                duration_min=dur, source="google_flights",
+                booking_url=_booking_url(origin, dest, date, cabin),
+            ))
+        except Exception as e:  # pragma: no cover
+            log.debug("skip malformed result: %s", e)
+    return out
+
+
+def cheapest(origin: str, dest: str, date: str, cabin: str = "economy", max_stops: int | None = 1,
+             proxy: str | None = None) -> FareQuote | None:
+    rs = search(origin, dest, date, cabin, max_stops, proxy)
+    return min(rs, key=lambda f: f.price) if rs else None
+
+
+def scan_many(pairs: Iterable[tuple[str, str, str, str]], stagger: float = 1.5, max_stops: int | None = 1,
+              proxy: str | None = None) -> list[FareQuote]:
+    """Scan many pairs. Stops at the first CAPTCHA block (re-raises GoogleBlocked with
+    partial results attached as .partial) so a blocked IP isn't hammered further."""
+    out: list[FareQuote] = []
+    for i, (o, d, date, cabin) in enumerate(pairs):
+        if i:
+            time.sleep(stagger)
+        try:
+            f = cheapest(o, d, date, cabin, max_stops, proxy)
+        except GoogleBlocked as e:
+            e.partial = out  # type: ignore[attr-defined]
+            raise
+        if f:
+            out.append(f)
+    return out

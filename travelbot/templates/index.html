@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>travelbot{% if page!='overview' %} — {{ page|capitalize }}{% endif %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef1f5;--panel:#ffffff;--panel2:#f6f8fb;--ink:#141c2b;--ink2:#5b6577;--ink3:#8a93a6;--line:#dde2ea;--line2:#eceff4;
+  --accent:#1e5bc6;--accent-ink:#ffffff;--deal:#1b7f4a;--steal:#d8621b;--mistake:#c8313b;--award:#5b45c4;--aqua:#0a8f84;--warn:#b7791f;
+  --tint-deal:#e6f4ec;--tint-steal:#fdeee3;--tint-mistake:#fbe7e8;--tint-award:#ece8fb;--tint-aqua:#e2f4f2;--tint-warn:#fbf1dc;--tint-accent:#e7eefb;
+  --r:10px;--shadow:0 1px 0 rgba(20,28,43,.04),0 8px 24px -16px rgba(20,28,43,.25);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0e1118;--panel:#161b25;--panel2:#1c2230;--ink:#e8ecf3;--ink2:#9aa5b8;--ink3:#6f7a8f;--line:#262d3b;--line2:#202634;
+  --accent:#4d8ff0;--accent-ink:#0b1220;--deal:#3fbf7c;--steal:#f08a4a;--mistake:#f0646c;--award:#9f8ff2;--aqua:#3cc7ba;--warn:#e0a94a;
+  --tint-deal:#143022;--tint-steal:#3a2416;--tint-mistake:#3b1c1f;--tint-award:#27224a;--tint-aqua:#143331;--tint-warn:#3a2f16;--tint-accent:#1a2740;
+  --shadow:0 1px 0 rgba(0,0,0,.2),0 8px 24px -16px rgba(0,0,0,.6);
+}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;font-feature-settings:"tnum" 1,"cv11" 1}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.serif{font-family:"Instrument Serif",Georgia,serif;font-weight:400;letter-spacing:-.01em}
+
+/* header */
+.top{background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+.top .in{max-width:1180px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;height:56px}
+.brand{display:flex;align-items:baseline;gap:8px;margin-right:14px;color:var(--ink)}
+.brand b{font-family:"Instrument Serif",serif;font-weight:400;font-size:24px;letter-spacing:-.02em}
+.brand small{color:var(--ink3);font-size:12px}
+nav.main{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}nav.main::-webkit-scrollbar{display:none}
+nav.main a{padding:6px 11px;border-radius:8px;color:var(--ink2);font-weight:500;white-space:nowrap;position:relative}
+nav.main a.on{color:var(--ink);background:var(--panel2)}
+nav.main a .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--steal);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
+.top .act{margin-left:auto;display:flex;gap:8px;align-items:center}
+@media(max-width:860px){.top .in{height:auto;flex-wrap:wrap;padding:10px 14px}nav.main{order:3;width:100%;padding-top:6px;border-top:1px solid var(--line2);margin-top:4px}.top .act{margin-left:auto}}
+
+main{max-width:1180px;margin:0 auto;padding:24px 20px 60px}
+@media(max-width:600px){main{padding:16px 12px 60px}}
+
+/* type */
+h1{font-family:"Instrument Serif",serif;font-weight:400;font-size:34px;line-height:1.1;margin:0 0 6px;letter-spacing:-.015em}
+.lede{color:var(--ink2);margin:0 0 20px;max-width:64ch}
+h2{font-size:17px;font-weight:600;margin:0 0 12px;letter-spacing:-.005em}
+h3{font-size:14px;font-weight:600;color:var(--ink2);margin:18px 0 8px}
+p{margin:0 0 10px}
+.muted{color:var(--ink2)}.faint{color:var(--ink3)}.small{font-size:13px}.xs{font-size:12px}
+code,kbd{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--panel2);border:1px solid var(--line2);border-radius:5px;padding:1px 5px}
+pre{font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:10px 12px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+
+/* layout */
+.grid{display:grid;gap:16px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g32{grid-template-columns:3fr 2fr}
+@media(max-width:900px){.g2,.g3,.g32{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--shadow)}
+.card.flat{box-shadow:none}
+.stack>*+*{margin-top:16px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spread{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+
+/* departure board (hero) */
+.board{background:var(--ink);color:#f3f5f9;border-radius:14px;padding:18px 22px 14px;margin-bottom:18px;position:relative;overflow:hidden}
+@media (prefers-color-scheme:dark){.board{background:#0a0d14;border:1px solid var(--line)}}
+.board .hd{display:flex;justify-content:space-between;align-items:baseline;color:#9aa5b8;font-size:13px;margin-bottom:8px}
+.board .hd b{color:#f3f5f9;font-weight:600}
+.board .line{display:grid;grid-template-columns:auto 1fr auto auto;gap:18px;align-items:baseline;padding:12px 0;border-top:1px solid rgba(255,255,255,.1)}
+.board .line:first-of-type{border-top:0}
+.board .route{font-family:"Instrument Serif",serif;font-size:40px;line-height:1;letter-spacing:-.02em;white-space:nowrap}
+.board .route i{font-style:normal;color:#6f7a8f;margin:0 6px;font-size:26px}
+.board .meta{color:#c6cdd9;font-size:14px;line-height:1.35}.board .meta .c{color:#9aa5b8}
+.board .price{font-family:"Instrument Serif",serif;font-size:40px;line-height:1;white-space:nowrap}
+.board .was{color:#9aa5b8;font-size:14px;text-align:right}.board .was s{color:#6f7a8f}
+.board .tag{font-size:11px;font-weight:700;letter-spacing:.04em;padding:3px 8px;border-radius:5px;text-transform:uppercase;align-self:center}
+.tag.mistake{background:var(--mistake);color:#fff}.tag.steal{background:var(--steal);color:#fff}.tag.deal{background:var(--deal);color:#fff}
+@media(max-width:700px){.board .line{grid-template-columns:1fr auto;row-gap:4px}.board .route{font-size:30px}.board .price{font-size:30px}.board .tag{grid-column:1;justify-self:start}.board .was{grid-column:2;text-align:right}}
+.strip{display:flex;gap:26px;flex-wrap:wrap;padding:6px 4px 18px;color:var(--ink2);font-size:14px}
+.strip b{color:var(--ink);font-family:"Instrument Serif",serif;font-size:22px;font-weight:400;margin-right:4px}
+
+/* tables */
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;font-weight:600;color:var(--ink3);text-align:left;padding:0 10px 8px;border-bottom:1px solid var(--line)}
+td{padding:11px 10px;border-bottom:1px solid var(--line2);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.num{text-align:right;white-space:nowrap}
+.rt{font-family:"Instrument Serif",serif;font-size:20px;letter-spacing:-.01em;white-space:nowrap}.rt i{font-style:normal;color:var(--ink3);margin:0 3px;font-size:15px}
+.price{font-family:"Instrument Serif",serif;font-size:22px;white-space:nowrap}
+.tw{overflow-x:auto;margin:0 -18px;padding:0 18px}
+@media(max-width:600px){table.stackable,table.stackable tbody{display:block}table.stackable tr{display:block;padding:10px 0;border-bottom:1px solid var(--line2)}table.stackable tr:last-child{border-bottom:0}table.stackable td{display:block;border:0;padding:2px 0}table.stackable td.pillcell{padding-bottom:6px}table.stackable tr.hdr{display:none}table.stackable td.num{text-align:left}}
+@media(max-width:600px){.tw{margin:0 -12px;padding:0 12px}td{padding:10px 8px}}
+
+/* chips & pills */
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill.deal{background:var(--tint-deal);color:var(--deal)}.pill.steal{background:var(--tint-steal);color:var(--steal)}.pill.mistake{background:var(--tint-mistake);color:var(--mistake)}
+.pill.great_redemption,.pill.award{background:var(--tint-award);color:var(--award)}.pill.rate_spike{background:var(--tint-aqua);color:var(--aqua)}
+.pill.pending{background:var(--tint-warn);color:var(--warn)}.pill.held{background:var(--tint-accent);color:var(--accent)}.pill.booked{background:var(--tint-deal);color:var(--deal)}
+.pill.failed,.pill.expired{background:var(--tint-mistake);color:var(--mistake)}.pill.skipped{background:var(--panel2);color:var(--ink2)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ink3);margin-right:8px;vertical-align:middle}.dot.on{background:var(--deal)}
+.launch{display:inline-flex;gap:6px;flex-wrap:wrap}
+.launch a{display:inline-block;padding:3px 8px;border:1px solid var(--line);border-radius:6px;font-size:12px;color:var(--ink2);background:var(--panel);white-space:nowrap}
+.launch a:hover{border-color:var(--accent);color:var(--accent);text-decoration:none}
+.launch a.pma{border-color:#1a6bb5;color:#1a6bb5}@media (prefers-color-scheme:dark){.launch a.pma{border-color:#4d9ce6;color:#4d9ce6}}
+
+/* buttons & forms */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-weight:600;font-size:14px;cursor:pointer;line-height:1.2}
+.btn:hover{border-color:var(--ink3);text-decoration:none}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.btn.primary:hover{filter:brightness(1.05)}
+.btn.good{background:var(--deal);border-color:var(--deal);color:#fff}
+.btn.sm{padding:5px 10px;font-size:13px}.btn.ghost{background:transparent}
+form.inline{display:inline}
+label.f{display:block;font-size:13px;color:var(--ink2);margin:0 0 4px}
+input[type=text],input[type=number],input[type=password],input[type=date],select{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--ink);font:inherit;font-size:15px}
+input:focus,select:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}@media(max-width:700px){.fields{grid-template-columns:1fr}}
+.check{display:flex;gap:10px;align-items:flex-start;margin:8px 0}.check input{margin-top:4px}
+
+/* notices & empties */
+.notice{padding:12px 14px;border-radius:var(--r);border:1px solid var(--line);background:var(--panel2);margin-bottom:16px;display:flex;gap:12px;align-items:flex-start}
+.notice.ok{background:var(--tint-deal);border-color:color-mix(in srgb,var(--deal) 35%,transparent)}
+.notice.warn{background:var(--tint-warn);border-color:color-mix(in srgb,var(--warn) 35%,transparent)}
+.empty{padding:34px 20px;text-align:center;color:var(--ink2);border:1px dashed var(--line);border-radius:var(--r)}
+.empty b{display:block;color:var(--ink);font-family:"Instrument Serif",serif;font-weight:400;font-size:22px;margin-bottom:6px}
+.empty .row{justify-content:center;margin-top:12px}
+
+/* wallet */
+.wallet{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}@media(max-width:700px){.wallet{grid-template-columns:1fr 1fr}}@media(max-width:420px){.wallet{grid-template-columns:1fr}}
+.w{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;background:var(--panel2)}
+.w .nm{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);margin-bottom:4px}
+.w .sw{width:10px;height:10px;border-radius:3px;display:inline-block}
+.w input{border:0;background:transparent;padding:0;font-family:"Instrument Serif",serif;font-size:28px;line-height:1.1;width:100%;color:var(--ink)}
+.w input:focus{box-shadow:none;outline:none}
+.w .val{font-size:12px;color:var(--ink3)}
+.total{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:14px 0 2px}
+.total .big{font-family:"Instrument Serif",serif;font-size:44px;line-height:1;letter-spacing:-.02em}
+.sw.chase_ur{background:#1e5bc6}.sw.amex_mr{background:#1a6bb5}.sw.capital_one{background:#c8313b}.sw.citi_ty{background:#0a8f84}.sw.bilt{background:#141c2b}.sw.united{background:#5b45c4}.sw.american{background:#8a93a6}.sw.delta{background:#b7791f}.sw.alaska{background:#1b7f4a}
+@media (prefers-color-scheme:dark){.sw.bilt{background:#e8ecf3}}
+
+/* progress */
+.prog{height:6px;border-radius:4px;background:var(--line2);overflow:hidden}.prog i{display:block;height:100%;background:var(--accent)}
+.steps{list-style:none;margin:0;padding:0}.steps li{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--line2);align-items:baseline}.steps li:last-child{border-bottom:0}
+.steps .st{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line);flex:none;position:relative;top:3px}
+.steps .st.ok{background:var(--deal);border-color:var(--deal)}.steps .st.ok::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+svg.spark{width:110px;height:26px;vertical-align:middle;display:block}
+.sect{padding-top:8px;margin-top:22px;border-top:1px solid var(--line)}
+.sect:first-child{border-top:0;margin-top:0;padding-top:0}
+details summary{cursor:pointer;color:var(--accent);font-weight:500}
+.help p,.help li{max-width:70ch}
+.help h2{margin-top:26px}
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="brand" href="/{{ '?skip=1' if not env_exists }}"><b>travelbot</b><small>v{{ v }}</small></a>
+  <nav class="main">
+    <a href="/{{ '?skip=1' if not env_exists }}" class="{{ 'on' if page=='overview' }}">Overview</a>
+    <a href="/deals" class="{{ 'on' if page=='deals' }}">Deals</a>
+    <a href="/approvals" class="{{ 'on' if page=='approvals' }}">Approvals{% if pending_n %}<span class="n">{{ pending_n }}</span>{% endif %}</a>
+    <a href="/points" class="{{ 'on' if page=='points' }}">Points</a>
+    <a href="/fares" class="{{ 'on' if page=='fares' }}">Fares</a>
+    <a href="/rakuten" class="{{ 'on' if page=='rakuten' }}">Rakuten</a>
+    <a href="/settings" class="{{ 'on' if page=='settings' }}">Settings</a>
+    <a href="/help" class="{{ 'on' if page=='help' }}">Help</a>
+  </nav>
+  <div class="act">
+    {% if page!='setup' %}<form class="inline" method="post" action="/scan"><button class="btn primary sm">Scan now</button></form>
+    <form class="inline" method="post" action="/scan"><input type="hidden" name="demo" value="1"><button class="btn sm ghost" title="Fills the dashboard with synthetic data so you can see how it works">Demo</button></form>
+    {% else %}<a class="btn sm" href="/?skip=1">Skip for now</a>{% endif %}
+  </div>
+</div></header>
+<main>
+
+{% macro launch_row(o, d, dt, cab, compact=True) -%}
+<span class="launch">{% for l in (launchers.compact(o,d,dt,cab) if compact else launchers.all_launchers(o,d,dt,cab)) %}<a href="{{ l.url }}" target="_blank" rel="noopener" class="{{ l.key }}" title="{{ l.note }}">{{ l.label }}</a>{% endfor %}</span>
+{%- endmacro %}
+{% macro route(o,d) %}<span class="rt">{{ o }}<i>→</i>{{ d }}</span>{% endmacro %}
+{% macro via(o) %}{% if o=='EWR' %}<span class="xs faint">Amtrak to Newark Penn</span>{% elif o in ('JFK','LGA') %}<span class="xs faint">via Penn Station</span>{% endif %}{% endmacro %}
+
+{# ═══════════════════════ OVERVIEW ═══════════════════════ #}
+{% if page=='overview' %}
+  {% if connected < 2 %}
+  <div class="notice warn"><div>
+    <b>Almost ready.</b> Cash-fare tracking works out of the box. To get alerts on your phone, search award seats, or book with a tap, finish <a href="/setup">setup</a> — it takes a few minutes and everything stays on this machine.
+  </div></div>
+  {% endif %}
+  {% if google_blocked_at %}
+  <div class="notice warn"><div>
+    <b>Google Flights is rate-limiting this machine's IP</b> (last seen {{ google_blocked_at[:16].replace('T',' ') }} UTC). This is normal on cloud servers and after bursts. It clears on its own; meanwhile add a free <b>Travelpayouts</b> token in <a href="/setup">setup</a> so cash fares keep flowing, or run the scanner from a home connection.
+  </div></div>
+  {% endif %}
+
+  {% if top %}
+  <section class="board" aria-label="Top deals right now">
+    <div class="hd"><span><b>Best fares right now</b> from your airports</span><span>{{ now.strftime('%a %d %b, %H:%M') }} UTC</span></div>
+    {% for d in top %}
+    <div class="line">
+      <span class="tag {{ d.tier }}">{{ 'mistake fare?' if d.tier=='mistake' else d.tier }}</span>
+      <div><div class="route">{{ d.origin }}<i>→</i>{{ d.destination }}</div>
+        <div class="meta">{{ city(d.destination) }} <span class="c">·</span> {{ d.depart_date }} <span class="c">·</span> {{ d.cabin }}{% if d.details.airline %} <span class="c">·</span> {{ d.details.airline }}{% endif %}{% if d.details.stops==0 %} <span class="c">·</span> nonstop{% endif %}</div></div>
+      <div class="price">${{ '%.0f'|format(d.price) }}</div>
+      <div class="was">{% if d.baseline %}usually <s>${{ '%.0f'|format(d.baseline) }}</s><br>{% endif %}<a style="color:#c6cdd9" href="{{ d.details.booking_url }}" target="_blank" rel="noopener">open ↗</a></div>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <div class="strip">
+    <span><b>{{ stats.routes_tracked }}</b> routes watched</span>
+    <span><b>{{ "{:,}".format(stats.fares) }}</b> fare observations</span>
+    <span><b>{{ "{:,}".format(stats.awards) }}</b> award seats seen</span>
+    <span><b>{{ stats.deals }}</b> deals flagged</span>
+    <span><b>{{ stats.pending_approvals }}</b> awaiting your tap</span>
+  </div>
+
+  <div class="grid g32">
+    <div class="stack">
+      <div class="card">
+        <div class="spread"><h2>Latest deals</h2><a class="small" href="/deals">All deals</a></div>
+        {% if deals %}
+        <div class="tw"><table class="stackable">
+          {% for d in deals %}<tr>
+            <td style="width:1%" class="pillcell"><span class="pill {{ d.tier }}">{{ d.tier.replace('_',' ') }}</span></td>
+            <td>{% if d.kind=='fare' %}{{ route(d.origin, d.destination) }} <span class="small muted">{{ city(d.destination) }} · {{ d.depart_date }} · {{ d.cabin }}</span>
+                  <div class="small">${{ '%.0f'|format(d.price) }}{% if d.baseline %} <span class="muted">— usually ~${{ '%.0f'|format(d.baseline) }}</span>{% endif %}{% if d.details.airline %} <span class="muted">on {{ d.details.airline }}</span>{% endif %} {{ via(d.origin) }}</div>
+                  <div style="margin-top:6px">{{ launch_row(d.origin, d.destination, d.depart_date, d.cabin) }}</div>
+                {% elif d.kind=='award' %}{{ route(d.origin, d.destination) }} <span class="small muted">{{ city(d.destination) }} · {{ d.depart_date }} · {{ d.cabin }}</span>
+                  <div class="small">{{ "{:,}".format(d.price|int) }} {{ d.details.program|replace('_',' ')|title }} miles{% if d.details.cpp %} <span class="muted">— worth {{ d.details.cpp }}¢ each here</span>{% endif %}</div>
+                  <div style="margin-top:6px">{{ launch_row(d.origin, d.destination, d.depart_date, d.cabin) }}</div>
+                {% else %}{{ d.summary }} {% if d.details.url %}<a class="small" href="{{ d.details.url }}" target="_blank" rel="noopener">open ↗</a>{% endif %}{% endif %}
+                <div class="xs faint" style="margin-top:4px">{{ d.found_at[5:16].replace('T',' ') }} UTC</div></td>
+          </tr>{% endfor %}
+        </table></div>
+        {% else %}
+        <div class="empty"><b>No deals yet</b>The first scan builds a price baseline for every route; deals appear once prices dip below it.
+          <div class="row"><form class="inline" method="post" action="/scan"><button class="btn primary">Run first scan</button></form><form class="inline" method="post" action="/scan"><input type="hidden" name="demo" value="1"><button class="btn">See it with sample data</button></form></div></div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="card">
+        <div class="spread"><h2>Waiting for your tap</h2><a class="small" href="/approvals">Approvals</a></div>
+        {% if pending %}{% for a in pending[:5] %}
+          <div style="padding:10px 0;border-bottom:1px solid var(--line2)">
+            <div class="spread"><span>{{ route(a.origin, a.destination) }} <span class="small muted">{{ a.depart_date }} · {{ a.cabin }}</span></span><span class="price">${{ '%.0f'|format(a.price) }}</span></div>
+            <div class="row" style="margin-top:8px"><form class="inline" method="post" action="/approvals/{{ a.id }}/approve"><button class="btn good sm">Approve & book</button></form><form class="inline" method="post" action="/approvals/{{ a.id }}/skip"><button class="btn sm">Skip</button></form><span class="xs faint">expires {{ a.expires_at[11:16] }} UTC</span></div>
+          </div>
+        {% endfor %}{% if pending|length > 5 %}<p class="small" style="margin-top:10px"><a href="/approvals">{{ pending|length - 5 }} more waiting</a></p>{% endif %}{% else %}<p class="small muted">Nothing waiting. When a fare drops to your <b>{{ cfg.autobuy.trigger_tier }}</b> tier under ${{ cfg.autobuy.max_price_usd|int }}, it lands here and on your phone.</p>{% endif %}
+      </div>
+
+      {% if connected < 6 %}
+      <div class="card">
+        <div class="spread"><h2>Setup progress</h2><span class="small muted">{{ connected }} of 6</span></div>
+        <div class="prog" style="margin-bottom:10px"><i style="width:{{ (connected/6*100)|int }}%"></i></div>
+        <ul class="steps">
+          <li><span class="st {{ 'ok' if status.telegram or status.email or status.ntfy }}"></span><span>Alerts on your phone <span class="faint xs">Telegram, email or ntfy</span></span></li>
+          <li><span class="st {{ 'ok' if status.pointsyeah or status.seats_aero }}"></span><span>Award seat search <span class="faint xs">PointsYeah is free</span></span></li>
+          <li><span class="st {{ 'ok' if status.duffel }}"></span><span>Booking <span class="faint xs">Duffel test token to start</span></span></li>
+          <li><span class="st {{ 'ok' if status.passenger }}"></span><span>Passenger details</span></li>
+          <li><span class="st {{ 'ok' if status.rakuten_imap }}"></span><span>Rakuten balance <span class="faint xs">optional</span></span></li>
+          <li><span class="st {{ 'ok' if wallet|selectattr('balance')|list }}"></span><span>Points balances <span class="faint xs"><a href="/points">enter them</a></span></span></li>
+        </ul>
+        <a class="btn primary sm" href="/setup" style="margin-top:12px">Open setup</a>
+      </div>
+      {% endif %}
+
+      <div class="card">
+        <h2>Recent scans</h2>
+        {% if runs %}<table>{% for r in runs %}<tr><td class="small">{{ r.started_at[5:16].replace('T',' ') }}</td><td class="small num">{{ r.fares_seen }} fares</td><td class="small num">{{ r.awards_seen }} awards</td><td class="small num">{{ r.deals_found }} deals</td></tr>{% endfor %}</table>
+        {% else %}<p class="small muted">No scans yet.</p>{% endif %}
+      </div>
+    </div>
+  </div>
+
+{# ═══════════════════════ DEALS ═══════════════════════ #}
+{% elif page=='deals' %}
+  <h1>Deals</h1>
+  <p class="lede">Every fare, award seat and cash-back rate the bot flagged, newest first. Each row links straight to the places you'd book or double-check it.</p>
+  <div class="row" style="margin-bottom:14px">
+    {% for k,l in [('', 'All'),('fare','Cash fares'),('award','Award seats'),('rakuten','Rakuten')] %}<a class="btn sm {{ 'primary' if (kind or '')==k }}" href="/deals{{ '?kind='+k if k }}">{{ l }}</a>{% endfor %}
+  </div>
+  <div class="card">
+    {% if deals %}<div class="tw"><table class="stackable">
+      <tr class="hdr"><th>Found</th><th>Tier</th><th>Deal</th><th class="num">Score</th><th>Check & book</th></tr>
+      {% for d in deals %}<tr>
+        <td class="small muted" style="white-space:nowrap">{{ d.found_at[5:16].replace('T',' ') }}</td>
+        <td><span class="pill {{ d.tier }}">{{ d.tier.replace('_',' ') }}</span></td>
+        <td>{% if d.kind in ('fare','award') %}{{ route(d.origin, d.destination) }} <span class="small muted">{{ city(d.destination) }} · {{ d.depart_date }} · {{ d.cabin }}</span><br>{% endif %}
+          {% if d.kind=='fare' %}<span class="price">${{ '%.0f'|format(d.price) }}</span>{% if d.baseline %} <span class="small muted">usually ~${{ '%.0f'|format(d.baseline) }} ({{ (d.ratio*100)|int }}%)</span>{% endif %}
+            <div class="small muted">{{ d.details.airline }}{% if d.details.stops==0 %}, nonstop{% elif d.details.stops %}, {{ d.details.stops }} stop{% endif %}{% if d.details.reasons %} — {{ d.details.reasons|join('; ') }}{% endif %}</div>
+          {% elif d.kind=='award' %}<span class="price">{{ "{:,}".format(d.price|int) }}</span> <span class="small muted">{{ d.details.program|replace('_',' ')|title }} miles{% if d.details.cpp %} · {{ d.details.cpp }}¢ per point{% endif %}</span>
+            {% if d.details.funding %}<div class="small muted">Fund with {% for f in d.details.funding %}{{ f.label }} {{ "{:,}".format(f.points_needed) }}{{ ' ✓' if f.covers }}{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
+          {% else %}{{ d.summary }}{% endif %}</td>
+        <td class="num small muted">{% if d.score %}<span class="xs">score</span> {{ '%.0f'|format(d.score) }}{% endif %}</td>
+        <td>{% if d.kind in ('fare','award') %}{{ launch_row(d.origin, d.destination, d.depart_date, d.cabin) }}{% elif d.details.url %}<span class="launch"><a href="{{ d.details.url }}" target="_blank" rel="noopener">Rakuten</a></span>{% endif %}</td>
+      </tr>{% endfor %}
+    </table></div>
+    {% else %}<div class="empty"><b>Nothing here yet</b>Run a scan and come back; this list fills as prices move.</div>{% endif %}
+  </div>
+
+{# ═══════════════════════ APPROVALS ═══════════════════════ #}
+{% elif page=='approvals' %}
+  <h1>Approvals</h1>
+  <p class="lede">A deal that meets your auto-buy rules is priced live and parked here. Nothing is bought until you tap Approve — here or in Telegram.</p>
+  {% if msg %}<div class="notice ok"><div>{{ msg }}</div></div>{% endif %}
+  {% if not status.duffel %}<div class="notice warn"><div>Booking isn't connected yet, so approving shows you the booking link instead of ticketing. Add a Duffel test token in <a href="/setup">setup</a> to try the full flow with no money involved.</div></div>
+  {% elif not status.duffel_live %}<div class="notice"><div>Duffel is in test mode: “Approve & book” creates a practice order with Duffel Airways. No money moves until you switch to a live token.</div></div>{% endif %}
+  <div class="card">
+    <h2>Open</h2>
+    {% if open %}<div class="tw"><table class="stackable">
+      <tr class="hdr"><th>#</th><th>Status</th><th>Trip</th><th class="num">Price</th><th>Expires</th><th></th></tr>
+      {% for a in open %}<tr>
+        <td class="muted small">#{{ a.id }}</td><td class="pillcell"><span class="pill {{ a.status }}">{{ a.status }}</span></td>
+        <td>{{ route(a.origin, a.destination) }} <span class="small muted">{{ city(a.destination) }} · {{ a.depart_date }} · {{ a.cabin }}</span><div class="xs muted" style="max-width:60ch">{{ a.summary }}</div></td>
+        <td class="num"><span class="price">${{ '%.0f'|format(a.price) }}</span></td>
+        <td class="small muted" style="white-space:nowrap">{{ a.expires_at[5:16].replace('T',' ') }} UTC</td>
+        <td style="white-space:nowrap"><form class="inline" method="post" action="/approvals/{{ a.id }}/approve"><button class="btn good sm">Approve & book</button></form> <form class="inline" method="post" action="/approvals/{{ a.id }}/skip"><button class="btn sm">Skip</button></form></td>
+      </tr>{% endfor %}
+    </table></div>
+    {% else %}<div class="empty"><b>Nothing to approve</b>When a fare hits your <b>{{ cfg.autobuy.trigger_tier }}</b> tier under ${{ cfg.autobuy.max_price_usd|int }}, it appears here with a live price.</div>{% endif %}
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h2>History</h2>
+    {% if history %}<div class="tw"><table>{% for a in history %}<tr><td class="muted">{{ a.id }}</td><td><span class="pill {{ a.status }}">{{ a.status }}</span></td><td>{{ route(a.origin, a.destination) }} <span class="small muted">{{ a.depart_date }} · {{ a.cabin }}</span></td><td class="num">${{ '%.0f'|format(a.price) }}</td><td class="small muted">{{ (a.result or '')[:100] }}</td></tr>{% endfor %}</table></div>
+    {% else %}<p class="small muted">No decisions yet.</p>{% endif %}
+  </div>
+
+{# ═══════════════════════ POINTS ═══════════════════════ #}
+{% elif page=='points' %}
+  <h1>Points</h1>
+  <p class="lede">Enter what you hold. The bot values every award seat it sees against your balances and tells you which currency to move, and when to just pay cash.</p>
+  <div class="grid g32">
+    <div class="card">
+      <form method="post" action="/points/wallet">
+        <div class="spread"><h2>Your wallet</h2><button class="btn primary sm">Save balances</button></div>
+        <div class="wallet">
+          {% for w in wallet %}<div class="w"><div class="nm"><span class="sw {{ w.currency }}"></span>{{ w.label }}</div>
+            <input type="text" name="{{ w.currency }}" value="{{ "{:,}".format(w.balance) if w.balance else '' }}" placeholder="0" inputmode="numeric" aria-label="{{ w.label }} balance" oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/\B(?=(\d{3})+(?!\d))/g,',')">
+            <div class="val">{% if w.balance %}≥ ${{ "{:,.0f}".format(w.floor_value_usd) }} at {{ w.baseline_cpp }}¢{% else %}&nbsp;{% endif %}</div></div>{% endfor %}
+        </div>
+        <div class="total"><span class="big">{{ "{:,}".format(plan.total_points) }}</span><span class="muted">points, worth at least <b style="color:var(--ink)">${{ "{:,.0f}".format(plan.floor_value) }}</b> if you never redeem below your baselines</span></div>
+        <p class="xs faint">Stored on this machine only. Baselines live in <code>config.yaml</code>; an award is flagged when it beats your baseline by {{ cfg.points.great_redemption_multiplier }}×.</p>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Search awards anywhere</h2>
+      <p class="small muted">Open every award tool at once, pre-filled. point.me is free for Amex cardmembers at amex.point.me.</p>
+      <form method="get" action="/points" class="fields" style="grid-template-columns:1fr 1fr">
+        <div><label class="f">From</label><select name="origin">{% for a in airports %}<option {{ 'selected' if a==q.origin }}>{{ a }}</option>{% endfor %}</select></div>
+        <div><label class="f">To</label><select name="dest">{% for a in airports %}<option {{ 'selected' if a==q.dest }}>{{ a }}</option>{% endfor %}</select></div>
+        <div><label class="f">Date</label><input type="date" name="date" value="{{ q.date }}"></div>
+        <div><label class="f">Cabin</label><select name="cabin">{% for c in ['economy','premium-economy','business','first'] %}<option value="{{ c }}" {{ 'selected' if c==q.cabin }}>{{ c }}</option>{% endfor %}</select></div>
+        <div style="grid-column:1/-1"><button class="btn primary">Show search links</button></div>
+      </form>
+      {% if links %}<div class="sect"><div class="small muted" style="margin-bottom:8px">{{ q.origin }} → {{ q.dest }} · {{ q.date }} · {{ q.cabin }}</div>
+        <table>{% for l in links %}<tr><td><a href="{{ l.url }}" target="_blank" rel="noopener"><b>{{ l.label }}</b></a></td><td class="small muted">{{ l.note }}</td></tr>{% endfor %}</table></div>{% endif %}
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="spread"><h2>What your points can book right now</h2><span class="small muted">award seats seen in the last 48 hours</span></div>
+    {% if plan.fundable %}<div class="tw"><table>
+      <tr><th>Route</th><th>Date</th><th>Cabin</th><th>Program</th><th class="num">Miles</th><th class="num">Taxes</th><th class="num">Value</th><th>Open</th></tr>
+      {% for r in plan.fundable %}<tr>
+        <td>{{ route(r.origin, r.destination) }}<div class="xs muted">{{ city(r.destination) }}</div></td>
+        <td class="small" style="white-space:nowrap">{{ r.depart_date }}</td><td class="small">{{ r.cabin }}</td>
+        <td class="small">{{ r.label }}<div class="xs muted" style="max-width:34ch">{{ r.transfer_line }}</div></td>
+        <td class="num"><span class="price">{{ "{:,}".format(r.miles) }}</span></td>
+        <td class="num small">${{ '%.0f'|format(r.taxes_usd or 0) }}</td>
+        <td class="num"><b>{{ r.cpp if r.cpp else '—' }}</b><span class="xs muted">¢/pt</span></td>
+        <td>{{ launch_row(r.origin, r.destination, r.depart_date, r.cabin) }}</td>
+      </tr>{% endfor %}
+    </table></div>
+    {% else %}<div class="empty">{% if plan.total_points %}<b>No bookable seats yet</b>Nothing seen in the last 48 hours fits your balances. Connect an award source in <a href="/setup">setup</a> and run a scan.{% else %}<b>Start with your balances</b>Enter them above and this table shows exactly what they can buy.{% endif %}</div>{% endif %}
+    {% if plan.stretch %}<h3>Within reach with a small top-up</h3>
+      <div class="tw"><table>{% for r in plan.stretch %}<tr><td>{{ route(r.origin, r.destination) }} <span class="small muted">{{ r.depart_date }} · {{ r.cabin }}</span></td><td class="small">{{ r.label }} · {{ "{:,}".format(r.miles) }}</td><td class="small">short <b>{{ "{:,}".format(r.gap) }}</b> {{ r.best.label }}</td><td class="num small">{{ r.cpp or '—' }}¢/pt</td><td>{{ launch_row(r.origin, r.destination, r.depart_date, r.cabin) }}</td></tr>{% endfor %}</table></div>{% endif %}
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>Where each currency can go</h2>
+    <div class="tw"><table>{% for w in wallet if w.balance %}<tr><td style="white-space:nowrap"><span class="sw {{ w.currency }}" style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px"></span><b>{{ w.label }}</b></td><td class="small muted">{% for p in w.partners %}{{ program_label.get(p,p) }}{{ ', ' if not loop.last }}{% endfor %}</td></tr>{% else %}<tr><td class="small muted">Enter balances above to see transfer partners.</td></tr>{% endfor %}</table></div>
+    <p class="xs faint" style="margin-top:8px">Published ratios (1:1 unless noted: Amex→Aeromexico 1:1.6, Amex→JetBlue 1:0.8, Capital One→JetBlue 1:0.6). Add current transfer bonuses in <code>points.py → TRANSFER_BONUSES</code>.</p>
+  </div>
+
+{# ═══════════════════════ FARES ═══════════════════════ #}
+{% elif page=='fares' %}
+  <h1>Fares</h1>
+  <p class="lede">The latest cash price seen for each route and date, against its own 45-day history. Green means at or below 70% of normal.</p>
+  <div class="row" style="margin-bottom:14px"><a class="btn sm {{ 'primary' if not origin }}" href="/fares">All airports</a>{% for o in cfg.origins %}<a class="btn sm {{ 'primary' if origin==o }}" href="/fares?origin={{ o }}">{{ o }}</a>{% endfor %}</div>
+  <div class="card">
+    {% if rows %}<div class="tw"><table>
+      <tr><th>Route</th><th>Date</th><th>Cabin</th><th class="num">Price</th><th class="num">vs normal</th><th class="num">¢/mile</th><th>Airline</th><th>60-day trend</th><th>Check</th></tr>
+      {% for r in rows %}<tr>
+        <td>{{ route(r.origin, r.destination) }}<div class="xs muted">{{ city(r.destination) }} {{ via(r.origin) }}</div></td>
+        <td class="small" style="white-space:nowrap">{{ r.depart_date }}</td><td class="small">{{ r.cabin }}</td>
+        <td class="num"><span class="price">${{ '%.0f'|format(r.price) }}</span></td>
+        <td class="num">{% if r.pct %}<b style="color:{{ 'var(--deal)' if r.pct<=70 else 'var(--ink)' }}">{{ r.pct }}%</b><div class="xs muted">of ${{ '%.0f'|format(r.median) }}, n={{ r.n }}</div>{% else %}<span class="xs muted">building</span>{% endif %}</td>
+        <td class="num small">{{ r.cpm or '' }}</td>
+        <td class="small">{{ r.airline }}<div class="xs muted">{% if r.stops %}{{ r.stops }} stop{% else %}nonstop{% endif %}</div></td>
+        <td><svg class="spark" data-o="{{ r.origin }}" data-d="{{ r.destination }}" data-c="{{ r.cabin }}" viewBox="0 0 110 26" preserveAspectRatio="none" role="img" aria-label="price trend"></svg></td>
+        <td>{{ launch_row(r.origin, r.destination, r.depart_date, r.cabin) }}</td>
+      </tr>{% endfor %}
+    </table></div>
+    {% else %}<div class="empty"><b>No fares yet</b>Run a scan to start building history.</div>{% endif %}
+  </div>
+  <script>
+  (async()=>{const els=[...document.querySelectorAll('svg.spark')].slice(0,200);const cache={};
+   const draw=async s=>{const k=`${s.dataset.o}|${s.dataset.d}|${s.dataset.c}`;try{cache[k]=cache[k]||fetch(`/api/series?origin=${s.dataset.o}&dest=${s.dataset.d}&cabin=${s.dataset.c}`).then(r=>r.json());const pts=await cache[k];if(pts.length<2){s.innerHTML=`<circle cx="55" cy="13" r="3" fill="var(--ink3)"/><title>one day of history so far</title>`;return;}
+    const ys=pts.map(p=>p.p),lo=Math.min(...ys),hi=Math.max(...ys);const path=pts.map((p,i)=>`${i?'L':'M'}${(i/(pts.length-1))*108+1},${hi===lo?13:24-((p.p-lo)/(hi-lo))*22}`).join(' ');
+    s.innerHTML=`<path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;}catch(e){}};
+   for(let i=0;i<els.length;i+=8)await Promise.all(els.slice(i,i+8).map(draw));})();
+  </script>
+
+{# ═══════════════════════ RAKUTEN ═══════════════════════ #}
+{% elif page=='rakuten' %}
+  <h1>Rakuten</h1>
+  <p class="lede">Cash-back rates for the travel stores you care about, tracked over time. Before you book anything the bot found, check which portal pays the most that day.</p>
+  <div class="grid g32">
+    <div class="card">
+      <h2>Rates today</h2>
+      {% if rows %}<div class="tw"><table>
+        <tr><th>Store</th><th class="num">Now</th><th class="num">30-day normal</th><th class="num">Alert at</th><th></th></tr>
+        {% for r in rows %}{% set st = (cfg.rakuten.stores|selectattr('slug','equalto',r.store)|list) %}
+        <tr><td><b>{{ r.label }}</b><div class="xs muted">checked {{ r.observed_at[5:16].replace('T',' ') }} UTC</div></td>
+          <td class="num">{% if r.rate_pct is not none %}<span class="price" style="color:{{ 'var(--deal)' if (st and r.rate_pct>=st[0].alert_at_pct) else 'var(--ink)' }}">{{ r.rate_pct|int if r.rate_pct==r.rate_pct|int else r.rate_pct }}%</span>{% else %}<span class="xs muted">{{ r.rate_text }}</span>{% endif %}</td>
+          <td class="num small muted">{{ r.median if r.median is not none else '—' }}%</td>
+          <td class="num small muted">{{ st[0].alert_at_pct if st else '' }}%</td>
+          <td><span class="launch"><a href="https://www.rakuten.com/{{ r.store }}" target="_blank" rel="noopener">Open store</a></span></td></tr>{% endfor %}
+      </table></div>
+      {% else %}<div class="empty"><b>No rates yet</b>Run a scan; the stores list lives in <code>config.yaml</code>.</div>{% endif %}
+    </div>
+    <div class="stack">
+      <div class="card">
+        <h2>Your balance</h2>
+        {% if balance %}<table>
+          <tr><td class="muted">Pending</td><td class="num price">{% if balance.pending_usd is not none %}${{ '%.2f'|format(balance.pending_usd) }}{% else %}—{% endif %}</td></tr>
+          <tr><td class="muted">Last payment</td><td class="num">{% if balance.last_payment_usd %}<span class="price">${{ '%.2f'|format(balance.last_payment_usd) }}</span><div class="xs muted">{{ balance.last_payment_date }}</div>{% else %}—{% endif %}</td></tr>
+          <tr><td class="muted">Lifetime</td><td class="num">{% if balance.lifetime_usd %}<span class="price">${{ '%.2f'|format(balance.lifetime_usd) }}</span>{% else %}—{% endif %}</td></tr></table>
+          <p class="xs faint" style="margin-top:8px">Read from Rakuten's own emails in your inbox. Updated {{ balance.observed_at[:16].replace('T',' ') }} UTC.</p>
+        {% else %}<p class="small muted">Connect your inbox in <a href="/setup">setup</a> and the bot reads Rakuten's “Big Fat Check” and cash-back emails to show pending and paid amounts here. It never signs in to rakuten.com.</p>{% endif %}
+      </div>
+      <div class="card flat">
+        <h2>How alerts work</h2>
+        <p class="small muted">You're pinged when a store crosses the threshold you set, or jumps to twice its own 30-day normal — the usual sign of a short promo worth timing a booking around.</p>
+      </div>
+    </div>
+  </div>
+
+{# ═══════════════════════ SETTINGS ═══════════════════════ #}
+{% elif page=='settings' %}
+  <h1>Settings</h1>
+  <p class="lede">Rules for when the bot asks you to buy. Routes, thresholds and Rakuten stores live in <code>config.yaml</code>; credentials live in <a href="/setup">setup</a>.</p>
+  {% if msg %}<div class="notice ok"><div>{{ msg }}</div></div>{% endif %}
+  <div class="grid g2">
+    <div class="card">
+      <h2>Auto-buy rules</h2>
+      <form method="post" action="/settings/autobuy">
+        <label class="check"><input type="checkbox" name="enabled" {{ 'checked' if cfg.autobuy.enabled }}><span>Create approval requests when a deal qualifies<br><span class="xs muted">Off means you still get alerts, just no Approve button.</span></span></label>
+        <div class="fields" style="margin-top:10px">
+          <div><label class="f">Ask me from this tier up</label><select name="trigger_tier">{% for t,l in [('deal','deal — 30% below normal'),('steal','steal — half price'),('mistake','mistake fare — a third of normal')] %}<option value="{{ t }}" {{ 'selected' if cfg.autobuy.trigger_tier==t }}>{{ l }}</option>{% endfor %}</select></div>
+          <div><label class="f">Never propose above (USD)</label><input type="number" name="max_price_usd" value="{{ cfg.autobuy.max_price_usd|int }}" min="50" step="10"></div>
+        </div>
+        <label class="check"><input type="checkbox" name="hold_first" {{ 'checked' if cfg.autobuy.hold_first }}><span>Try a free hold before asking me<br><span class="xs muted">Where the airline allows it, the seat is held at today's price while you decide.</span></span></label>
+        <button class="btn primary" style="margin-top:8px">Save rules</button>
+      </form>
+      <p class="xs faint" style="margin-top:14px">Mode: <b>{{ cfg.autobuy.mode }}</b>. Zero-touch buying can only be enabled in <code>config.yaml</code>, and with a live token needs an extra environment flag — deliberately out of reach of this screen. See <a href="/help">Help</a>.</p>
+    </div>
+    <div class="stack">
+      <div class="card">
+        <div class="spread"><h2>Connections</h2><a class="btn sm" href="/setup">Edit in setup</a></div>
+        <ul class="steps">
+          {% for k,v in status.items() %}<li><span class="st {{ 'ok' if v }}"></span><span>{{ {'travelpayouts':'Travelpayouts (free cloud fare data)','pointsyeah':'PointsYeah (free award search)','seats_aero':'Seats.aero (paid award API)','duffel':'Duffel booking','duffel_live':'Duffel live token — real purchases','telegram':'Telegram','email':'Email','ntfy':'ntfy push','rakuten_imap':'Rakuten balance via inbox','passenger':'Passenger details'}.get(k,k) }}</span></li>{% endfor %}
+        </ul>
+        <form method="post" action="/settings/test-alert" style="margin-top:12px"><button class="btn">Send a test alert</button></form>
+      </div>
+      <div class="card flat">
+        <h2>This install</h2>
+        <p class="small"><span class="muted">Database</span><br><code>{{ db_path }}</code></p>
+        <p class="small"><span class="muted">Credentials</span><br><code>{{ env_path }}</code></p>
+        <p class="small"><span class="muted">Watching</span><br>{{ cfg.origins|join(', ') }} → {{ cfg.destinations|length }} destinations, {{ cfg.cabins|join(' & ') }}</p>
+      </div>
+    </div>
+  </div>
+
+{# ═══════════════════════ SETUP ═══════════════════════ #}
+{% elif page=='setup' %}
+  <h1>{{ 'Welcome. Let’s connect a few things.' if first_run else 'Setup' }}</h1>
+  <p class="lede">Everything here is saved to a local <code>.env</code> file on this machine and nowhere else. Fill in what you have; you can come back anytime. Cash-fare tracking already works without any of it.</p>
+  {% if msg %}<div class="notice ok"><div>{{ msg }}</div></div>{% endif %}
+
+  <div class="grid g32">
+    <form method="post" action="/setup" class="card" id="setupform">
+      {% for key, title, blurb, fields in sections %}
+      <div class="sect">
+        <h2>{{ title }}</h2>
+        <p class="small muted">{{ blurb }}</p>
+        {% if key=='awards' %}
+        <details style="margin:0 0 12px"><summary>How to get your PointsYeah refresh token (free account)</summary>
+          <ol class="small" style="padding-left:18px;margin:8px 0">
+            <li>Install the bridge once: <code>npm i -g pointsyeah-mcp-server</code> then <code>npx playwright install chromium</code></li>
+            <li>Sign in at <a href="https://www.pointsyeah.com/landing?route=signIn" target="_blank" rel="noopener">pointsyeah.com</a>.</li>
+            <li>Open DevTools (F12) → Console, paste this and press Enter:</li>
+          </ol>
+          <pre>{{ snippet }}</pre>
+          <p class="small muted">Copy the long string it prints into the field below. It expires every 30–90 days; the bot tells you when it needs a fresh one.</p>
+        </details>
+        {% endif %}
+        {% if key=='alerts' %}
+        <p class="small muted">Telegram: message <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a>, send <code>/newbot</code>, paste the token here, then send your new bot any message and use “Find my chat id”.</p>
+        {% endif %}
+        <div class="fields">
+          {% for k, label, secret, ph in fields %}
+          <div><label class="f" for="{{ k }}">{{ label }}{% if has[k] %} <span style="color:var(--deal)">· set</span>{% endif %}</label>
+            <input type="{{ 'password' if secret and not has[k] else 'text' }}" id="{{ k }}" name="{{ k }}" value="{{ shown[k] }}" placeholder="{{ ph }}" autocomplete="off" spellcheck="false"{% if secret %} data-secret="1"{% endif %}></div>
+          {% endfor %}
+        </div>
+        {% if key=='alerts' %}<button class="btn sm" style="margin-top:10px" formaction="/setup/telegram-chat-id" formmethod="post">Find my chat id</button>{% endif %}
+      </div>
+      {% endfor %}
+      <div class="sect row"><button class="btn primary">Save connections</button><a class="btn" href="/?skip=1">Back to overview</a></div>
+    </form>
+
+    <div class="stack">
+      <div class="card">
+        <h2>Connections</h2>
+        <ul class="steps">
+          {% for k,v in status.items() %}<li><span class="st {{ 'ok' if v }}"></span><span>{{ {'travelpayouts':'Travelpayouts fares','pointsyeah':'PointsYeah award search','seats_aero':'Seats.aero API','duffel':'Duffel booking','duffel_live':'Duffel live token','telegram':'Telegram alerts','email':'Email alerts','ntfy':'ntfy push','rakuten_imap':'Rakuten balance','passenger':'Passenger details'}.get(k,k) }}</span></li>{% endfor %}
+        </ul>
+      </div>
+      <div class="card flat">
+        <h2>What's free, what's paid</h2>
+        <p class="small"><b>Free:</b> cash-fare tracking, PointsYeah award search, Telegram, ntfy, email, Rakuten rates, Duffel test mode.</p>
+        <p class="small"><b>Paid, optional:</b> Seats.aero Pro ($12.99/mo) for broad cached award data; a funded Duffel live account to ticket real purchases.</p>
+        <p class="small"><b>Amex cardmembers:</b> point.me is free at <a href="https://amex.point.me/" target="_blank" rel="noopener">amex.point.me</a>. It has no API, so the bot links you there pre-filled instead.</p>
+      </div>
+      <div class="card flat">
+        <h2>Privacy</h2>
+        <p class="small muted">Secrets are written to <code>.env</code> with owner-only permissions and shown back masked. The bot never signs in to airline or Rakuten accounts; it reads public pages, official APIs, and your own email over IMAP if you let it.</p>
+      </div>
+    </div>
+  </div>
+  <script>
+  // Clear a masked secret on focus so typing replaces it instead of appending.
+  document.querySelectorAll('input[data-secret]').forEach(i=>{i.addEventListener('focus',()=>{if(/^•+/.test(i.value)){i.dataset.prev=i.value;i.value='';i.type='password';}});
+    i.addEventListener('blur',()=>{if(i.value===''&&i.dataset.prev){i.value=i.dataset.prev;i.type='text';}});});
+  </script>
+
+{# ═══════════════════════ HELP ═══════════════════════ #}
+{% elif page=='help' %}
+  <div class="help">
+  <h1>How travelbot works</h1>
+  <p class="lede">A personal fare and award tracker. It watches your home airports, learns what each route normally costs, and tells you when something is abnormally cheap — with a tap to buy if you want it.</p>
+
+  <h2>Tiers</h2>
+  <p>Every route builds its own baseline: the median of the cheapest fares seen over the last 45 days. A price is compared with that baseline, and with a floor of cents per mile that catches errors even on routes with no history yet.</p>
+  <table style="max-width:720px">
+    <tr><td><span class="pill deal">deal</span></td><td>At or below 70% of normal, or a statistical outlier. Worth a look.</td></tr>
+    <tr><td><span class="pill steal">steal</span></td><td>Half price or better. These rarely last a day.</td></tr>
+    <tr><td><span class="pill mistake">mistake fare?</span></td><td>A third of normal, or under the per-mile floor. Often a pricing error; book first, plan later, and expect a small chance the airline cancels.</td></tr>
+    <tr><td><span class="pill award">award</span></td><td>An award seat worth at least 1.5× your baseline value per point for a currency you hold or can transfer.</td></tr>
+    <tr><td><span class="pill rate_spike">rate spike</span></td><td>A Rakuten store above your threshold or twice its 30-day normal.</td></tr>
+  </table>
+
+  <h2>Approvals, and what the bot will never do on its own</h2>
+  <p>When a deal meets your auto-buy rules, the bot re-prices it live, holds the seat for free where the airline allows, and sends you an <b>Approve & book</b> / <b>Skip</b> prompt in Telegram and on the Approvals page. Nothing is purchased until you tap. Approvals expire on their own.</p>
+  <p>There is a zero-touch mode. It is off, it can only be turned on by editing <code>config.yaml</code>, and with a live Duffel token it also needs an environment flag that says you understand what it does. The dashboard cannot enable it. That is deliberate: a bot that buys unattended will eventually buy something you don't want.</p>
+
+  <h2>Points</h2>
+  <p>Enter your balances on the Points page. For each award seat the bot sees, it computes value per point as <i>(cash price − taxes) ÷ miles</i>, works out which of your currencies transfer to that program and at what ratio, and recommends: book the award, pay cash and keep the points, or top up. Baselines per currency are in <code>config.yaml</code> and are conservative on purpose.</p>
+
+  <h2>Free vs paid sources</h2>
+  <ul>
+    <li><b>Cash fares</b> — Google Flights, free, no account.</li>
+    <li><b>Award seats</b> — PointsYeah, free with a free account via an open-source bridge (live searches, 20+ programs). Seats.aero Pro is an optional paid add-on for broad cached data.</li>
+    <li><b>point.me</b> — free for Amex cardmembers at amex.point.me; no API, so every deal links there pre-filled.</li>
+    <li><b>Booking</b> — Duffel. Test mode is free and books nothing real; a live token requires a funded Duffel account.</li>
+    <li><b>Rakuten</b> — public store pages for rates; your own inbox (IMAP) for balances. The bot never signs in to rakuten.com.</li>
+  </ul>
+
+  <h2>Your airports</h2>
+  <p>Newark gets a small preference because you can take Amtrak straight to Newark Penn; JFK and LaGuardia are still watched. Adjust the weights, destinations, cabins and thresholds in <code>config.yaml</code>.</p>
+
+  <h2>Running it</h2>
+  <p><code>python -m travelbot serve</code> for this dashboard, <code>python -m travelbot scan</code> for one pass, <code>python -m travelbot bot</code> to keep Telegram approvals live. The included GitHub Actions workflow scans on a schedule even when your laptop is closed.</p>
+  </div>
+{% endif %}
+</main>
+</body>
+</html>

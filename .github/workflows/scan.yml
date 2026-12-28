@@ -1,0 +1,128 @@
+name: scan
+
+# Runs the tracker every 2 hours on GitHub's free runners, so it keeps scanning
+# while your laptop is closed. The SQLite DB is carried between runs with the
+# Actions cache. Add your keys under Settings → Secrets and variables → Actions.
+
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      demo:
+        description: "Run with synthetic data (no keys needed)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: travelbot-scan
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write   # needed to save/evict caches
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install travelbot
+        run: pip install -e .
+
+      # ── restore the database from the previous run ─────────────────────────
+      - name: Restore data/ (SQLite history)
+        uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: travelbot-db-${{ github.run_id }}
+          restore-keys: |
+            travelbot-db-
+
+      # ── write .env from repository secrets (missing ones are just blank) ──
+      - name: Write .env
+        env:
+          POINTSYEAH_REFRESH_TOKEN: ${{ secrets.POINTSYEAH_REFRESH_TOKEN }}
+          SEATS_AERO_API_KEY: ${{ secrets.SEATS_AERO_API_KEY }}
+          DUFFEL_ACCESS_TOKEN: ${{ secrets.DUFFEL_ACCESS_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          RAKUTEN_IMAP_USER: ${{ secrets.RAKUTEN_IMAP_USER }}
+          RAKUTEN_IMAP_PASSWORD: ${{ secrets.RAKUTEN_IMAP_PASSWORD }}
+          PAX_GIVEN_NAME: ${{ secrets.PAX_GIVEN_NAME }}
+          PAX_FAMILY_NAME: ${{ secrets.PAX_FAMILY_NAME }}
+          PAX_DOB: ${{ secrets.PAX_DOB }}
+          PAX_GENDER: ${{ secrets.PAX_GENDER }}
+          PAX_EMAIL: ${{ secrets.PAX_EMAIL }}
+          PAX_PHONE: ${{ secrets.PAX_PHONE }}
+        run: |
+          {
+            for v in POINTSYEAH_REFRESH_TOKEN SEATS_AERO_API_KEY DUFFEL_ACCESS_TOKEN \
+                     TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID \
+                     SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD ALERT_EMAIL_TO NTFY_TOPIC \
+                     RAKUTEN_IMAP_USER RAKUTEN_IMAP_PASSWORD \
+                     PAX_GIVEN_NAME PAX_FAMILY_NAME PAX_DOB PAX_GENDER PAX_EMAIL PAX_PHONE; do
+              printf '%s=%s\n' "$v" "${!v}"
+            done
+          } > .env
+          echo "HAS_POINTSYEAH=$([ -n "$POINTSYEAH_REFRESH_TOKEN" ] && echo 1 || echo 0)" >> "$GITHUB_ENV"
+          echo "HAS_SEATS_AERO=$([ -n "$SEATS_AERO_API_KEY" ] && echo 1 || echo 0)" >> "$GITHUB_ENV"
+
+      # ── PointsYeah bridge (only if a token is configured) ──────────────────
+      - name: Set up Node (PointsYeah bridge)
+        if: env.HAS_POINTSYEAH == '1'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install PointsYeah bridge + Chromium
+        if: env.HAS_POINTSYEAH == '1'
+        run: |
+          npm install -g pointsyeah-mcp-server
+          npx --yes playwright@1.58.2 install --with-deps chromium
+
+      # ── scan ───────────────────────────────────────────────────────────────
+      - name: Scan
+        env:
+          TRAVELBOT_DATA_DIR: ${{ github.workspace }}/data
+        run: |
+          mkdir -p data
+          if [ "${{ inputs.demo }}" = "true" ]; then
+            python -m travelbot scan --demo --quiet
+          elif [ "$HAS_POINTSYEAH" = "1" ] || [ "$HAS_SEATS_AERO" = "1" ]; then
+            python -m travelbot scan
+          else
+            echo "No award source configured — cash fares + Rakuten only."
+            python -m travelbot scan --no-awards
+          fi
+          python -m travelbot status
+
+      # ── persist the database for the next run ──────────────────────────────
+      - name: Save data/
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data
+          key: travelbot-db-${{ github.run_id }}
+
+      - name: Upload DB as artifact (7-day backup)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: travelbot-db
+          path: data/travelbot.db
+          retention-days: 7
+          if-no-files-found: ignore
