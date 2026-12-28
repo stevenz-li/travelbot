@@ -40,6 +40,8 @@ Edit `config.yaml` to change airports, destinations, thresholds, stores. Enter y
 
 ---
 
+> **Status (Dec 2026):** PointsYeah moved its web app to a new API and HttpOnly session cookies; the open-source bridge (`pointsyeah-mcp-server` 0.2.9) no longer completes searches, even with a valid token. The adapter stays in place and will work again if the bridge is updated. Until then, automated award scanning needs **Seats.aero Pro** (official API, $12.99/mo); the one-click PointsYeah / point.me links still work for manual checks.
+
 ## Connect your sources
 
 Every integration is optional. The bot degrades gracefully: no award source → cash fares only; no Duffel → approvals give you a booking link instead of booking.

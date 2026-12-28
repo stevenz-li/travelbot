@@ -47,7 +47,7 @@ SETUP_SECTIONS: list[tuple[str, str, str, list[tuple[str, str, bool, str]]]] = [
         ("GOOGLE_FLIGHTS_PROXY", "Google Flights proxy (optional)", True, "http://user:pass@host:port"),
     ]),
     ("awards", "Award search", "Pick a source for award seats. PointsYeah is free with a free account; Seats.aero needs a Pro key.", [
-        ("POINTSYEAH_REFRESH_TOKEN", "PointsYeah refresh token", True, "paste from the browser console snippet below"),
+        ("POINTSYEAH_REFRESH_TOKEN", "PointsYeah refresh token (bridge currently broken by a PointsYeah site change, Dec 2026)", True, "leave empty unless the bridge is updated"),
         ("SEATS_AERO_API_KEY", "Seats.aero API key (optional, paid)", True, "from seats.aero/apikey"),
     ]),
     ("booking", "Booking", "Duffel turns an approval into a ticket. Start with a test token; nothing is charged in test mode.", [
