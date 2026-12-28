@@ -22,6 +22,8 @@ from .autobuy import AutoBuyer
 from .config import ROOT, Env, load_config
 from .db import DB
 
+import logging
+log = logging.getLogger(__name__)
 TEMPLATES = Path(__file__).parent / "templates"
 ENV_PATH = ROOT / ".env"
 
@@ -160,10 +162,12 @@ def create_app(config_path: str | None = None, db_path: str | None = None) -> Fl
             # app on 127.0.0.1:<other port> is still foreign).
             from urllib.parse import urlsplit
             if urlsplit(origin).netloc.lower() != request.host.lower():
+                log.warning("blocked cross-origin %s %s: Origin=%s Host=%s", request.method, request.path, origin, request.host)
                 abort(403)
             return None
         sfs = request.headers.get("Sec-Fetch-Site")
         if sfs and sfs not in ("same-origin", "none"):
+            log.warning("blocked cross-site %s %s: Sec-Fetch-Site=%s", request.method, request.path, sfs)
             abort(403)
         return None
 
