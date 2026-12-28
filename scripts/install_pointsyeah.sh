@@ -22,7 +22,7 @@ if [ "$MAJOR" -lt 18 ]; then echo "Node $MAJOR found; need 18+."; exit 1; fi
 
 echo "→ Installing pointsyeah-mcp-server into .tools (Node $(node --version))"
 mkdir -p .tools
-( cd .tools && [ -f package.json ] || npm init -y >/dev/null )
+[ -f .tools/package.json ] || printf '{"name":"travelbot-tools","private":true,"version":"1.0.0"}\n' > .tools/package.json
 ( cd .tools && npm install --no-fund --no-audit pointsyeah-mcp-server@latest )
 echo "→ Installing Playwright Chromium for the bridge (one-time download)"
 ( cd .tools && npx --yes playwright install chromium )
