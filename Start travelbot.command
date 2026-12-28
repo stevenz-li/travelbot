@@ -16,7 +16,8 @@ source .venv/bin/activate
 pkill -f "scripts/run_local.sh" 2>/dev/null; pkill -f "travelbot serve" 2>/dev/null; pkill -f "travelbot bot" 2>/dev/null; pkill -f "travelbot scan" 2>/dev/null; sleep 1
 if command -v uv >/dev/null 2>&1; then uv pip install --quiet -e ".[dev]" 2>/dev/null || true; else python -m pip install --quiet -e ".[dev]" 2>/dev/null || true; fi
 # PointsYeah bridge (free award search): install once when Node is available. Output is shown.
-if [ ! -x .tools/node_modules/.bin/pointsyeah-mcp-server ] && command -v node >/dev/null 2>&1; then
+if [ ! -x .tools/node_modules/.bin/pointsyeah-mcp-server ] && [ ! -f data/.pointsyeah_install_attempted ]; then
+  touch data/.pointsyeah_install_attempted
   echo "Installing the PointsYeah award-search bridge (one-time)…"
   bash scripts/install_pointsyeah.sh || echo "PointsYeah bridge install failed — see above. Everything else still runs."
 fi

@@ -7,8 +7,15 @@ cd "$(dirname "$0")/.."
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 if ! command -v node >/dev/null 2>&1; then
-  echo "Node.js 18+ is required for the PointsYeah bridge. Install from https://nodejs.org (LTS) or 'brew install node', then rerun."
-  exit 1
+  echo "Node.js not found. Installing a private Node 20 into this project's .venv with nodeenv"
+  echo "(user-level, nothing system-wide; remove by deleting .venv). Press Ctrl-C within 5s to abort."
+  sleep 5
+  [ -x .venv/bin/python ] || { echo "Run scripts/install.sh first."; exit 1; }
+  # shellcheck disable=SC1091
+  source .venv/bin/activate
+  if command -v uv >/dev/null 2>&1; then uv pip install nodeenv; else pip install nodeenv; fi
+  nodeenv -p --node=20.18.0
+  hash -r
 fi
 MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
 if [ "$MAJOR" -lt 18 ]; then echo "Node $MAJOR found; need 18+."; exit 1; fi
