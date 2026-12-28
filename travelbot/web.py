@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from dotenv import dotenv_values
-from flask import Flask, jsonify, redirect, render_template, request, url_for
+from flask import Response, Flask, abort, jsonify, redirect, render_template, request, url_for
 
 from . import __version__, launchers, points
 from .airports import AIRPORTS, city, distance_miles
@@ -71,6 +71,13 @@ def _mask(v: str) -> str:
     return ("•" * 8) + v[-4:] if len(v) > 4 else "•" * len(v)
 
 
+def _env_quote(v: str) -> str:
+    """Quote values dotenv would otherwise mis-parse (spaces, #, quotes)."""
+    if v and any(ch in v for ch in " #'\"\t"):
+        return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return v
+
+
 def read_env_file() -> dict[str, str]:
     if not ENV_PATH.exists():
         return {}
@@ -87,7 +94,7 @@ def write_env_file(values: dict[str, str]) -> None:
         if s and not s.startswith("#") and "=" in s:
             k = s.split("=", 1)[0].strip()
             if k in values:
-                out.append(f"{k}={values[k]}")
+                out.append(f"{k}={_env_quote(values[k])}")
                 seen.add(k)
                 continue
         out.append(line)
@@ -96,7 +103,7 @@ def write_env_file(values: dict[str, str]) -> None:
         if out and out[-1].strip():
             out.append("")
         out.append("# added by travelbot setup")
-        out.extend(f"{k}={values[k]}" for k in missing)
+        out.extend(f"{k}={_env_quote(values[k])}" for k in missing)
     ENV_PATH.write_text("\n".join(out) + "\n")
     try:
         os.chmod(ENV_PATH, 0o600)
@@ -113,6 +120,37 @@ def create_app(config_path: str | None = None, db_path: str | None = None) -> Fl
     app = Flask(__name__, template_folder=str(TEMPLATES))
     db = DB(db_path) if db_path else DB()
     state = {"env": Env()}
+
+    @app.before_request
+    def _require_password():
+        """Optional HTTP Basic auth. Set DASHBOARD_PASSWORD in .env (required when the
+        dashboard is exposed beyond localhost, e.g. Docker or --host 0.0.0.0)."""
+        import hmac
+        import os
+        pw = os.environ.get("DASHBOARD_PASSWORD", "").strip()
+        if not pw:
+            return None
+        auth = request.authorization
+        if auth and auth.type == "basic" and hmac.compare_digest(auth.password or "", pw):
+            return None
+        return Response("travelbot: password required", 401, {"WWW-Authenticate": 'Basic realm="travelbot"'})
+
+    @app.before_request
+    def _reject_cross_site_posts():
+        """CSRF guard for a localhost app that can spend money: a page on any other
+        site could otherwise POST to /approvals/<id>/approve. Browsers send
+        Sec-Fetch-Site / Origin on form posts; same-origin or no-browser requests pass."""
+        if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
+            return None
+        sfs = request.headers.get("Sec-Fetch-Site")
+        if sfs and sfs not in ("same-origin", "same-site", "none"):
+            abort(403)
+        origin = request.headers.get("Origin")
+        if origin:
+            from urllib.parse import urlsplit
+            if urlsplit(origin).netloc.split(":")[0] not in (request.host.split(":")[0], "localhost", "127.0.0.1"):
+                abort(403)
+        return None
 
     def env() -> Env:
         return state["env"]
@@ -292,9 +330,9 @@ def create_app(config_path: str | None = None, db_path: str | None = None) -> Fl
         e = env()
 
         def run():
-            from .scanner import Scanner, demo_award_fetcher, demo_fare_fetcher, demo_rakuten_fetcher
+            from .scanner import Scanner, run_demo
             if demo:
-                Scanner(DB(db.path), c, e, fare_fetcher=demo_fare_fetcher(), award_fetcher=demo_award_fetcher, rakuten_fetcher=demo_rakuten_fetcher, notify=False).run()
+                run_demo(DB(db.path), c, notify=False, env=e)
             else:
                 Scanner(DB(db.path), c, e).run()
         threading.Thread(target=run, daemon=True).start()

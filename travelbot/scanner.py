@@ -333,6 +333,23 @@ def demo_award_fetcher(routes: list[tuple[str, str]], start: str, end: str) -> l
     return out
 
 
+def run_demo(db: DB, cfg: dict, seed: int = 7, notify: bool = False, baseline_passes: int = 6, env: Env | None = None,
+             routes: list[tuple[str, str]] | None = None, **run_kw: Any) -> dict[str, Any]:
+    """Demo on synthetic data. A brand-new DB has no history, so the relative
+    anomaly signal can't fire; seed `baseline_passes` quiet passes first so the
+    final pass surfaces deals and approvals the way a week-old install would."""
+    if int(db.kv_get("demo_seeded", 0)) < baseline_passes:
+        for i in range(baseline_passes):
+            Scanner(db, cfg, env, fare_fetcher=demo_fare_fetcher(seed=seed * 100 + i), award_fetcher=demo_award_fetcher,
+                    rakuten_fetcher=demo_rakuten_fetcher, notify=False).run(routes=routes, **run_kw)
+        db.kv_set("demo_seeded", baseline_passes)
+    sc = Scanner(db, cfg, env, fare_fetcher=demo_fare_fetcher(seed=seed), award_fetcher=demo_award_fetcher,
+                 rakuten_fetcher=demo_rakuten_fetcher, notify=notify)
+    res = sc.run(routes=routes, **run_kw)
+    res["demo"] = True
+    return res
+
+
 def demo_rakuten_fetcher(slug: str, label: str) -> RakutenRate:
     rng = random.Random(hash(slug) % 1000)
     rate = rng.choice([1, 2, 2, 3, 4, 5, 6, 8, 10, 12])

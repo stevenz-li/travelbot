@@ -4,14 +4,14 @@
 
 travelbot scans cash fares and award seats out of your home airports (defaults: **LAX, PHL, EWR, JFK, LGA**, with Newark weighted up because you can Amtrak there), builds a price history per route, and flags anything that drops far below normal — including likely **mistake fares**. A points engine values every award seat in cents-per-point against *your* balances and transfer partners. When a fare trips your threshold it pre-prices the ticket, holds it where the airline allows, and sends you an **Approve / Skip** button. A **Rakuten** tracker watches cash-back rates on the travel stores you book through. Everything runs from one config file, a local dashboard, and (optionally) a free GitHub Actions schedule so it keeps working while your laptop is closed.
 
-- **Cash fares** from Google Flights — no API key, no cost.
+- **Cash fares** from Google Flights (no key; works from a home connection) plus the free **Travelpayouts** data API for cloud/24-7 scanning.
 - **Award seats** from **PointsYeah** (free account) or **Seats.aero Pro** (optional, paid).
 - **Anomaly detection**: rolling-median baseline + robust z-score + cents-per-mile sanity floor → `deal` / `steal` / `mistake` tiers.
 - **Points engine**: cpp valuation, transfer map for Chase / Amex / Capital One / Citi / Bilt + airline programs, "what can I book right now" from your live balances.
 - **Approval-gated auto-buy** via Duffel: re-price → free hold → one-tap approve → ticket. Zero-touch mode exists, is off, and is deliberately hard to turn on.
 - **Rakuten**: store-rate tracker with spike alerts, plus pending/paid balance parsed from Rakuten's own emails.
 - **Alerts**: Telegram (with inline buttons), email, ntfy.sh. Quiet hours, dedupe, mistake fares bypass quiet hours.
-- **Dashboard**: overview, deals, approvals, points planner, fare table with sparklines, Rakuten, settings.
+- **Dashboard**: setup wizard, overview, deals, approvals, points planner, fare table with sparklines, Rakuten, settings, help.
 - **Runs anywhere**: laptop, Docker, or GitHub Actions cron for $0.
 
 ---
@@ -27,7 +27,7 @@ travelbot scan --demo            # synthetic data → see the whole pipeline wor
 travelbot serve                  # http://127.0.0.1:8787
 ```
 
-Open the dashboard, click through **Overview → Points → Approvals**, then fill in `.env` with whatever you have (everything is optional) and run your first real scan:
+The first visit to the dashboard opens the **setup wizard** at `/setup` (the home page redirects there until a `.env` exists; "Skip for now" lets you look around first). It writes `.env` for you — Telegram, award sources, Duffel, passenger details, Rakuten — and shows a live connections checklist. `/help` explains tiers, approvals and free-vs-paid sources in plain language. Then run your first real scan:
 
 ```bash
 travelbot status                 # which connections are live
@@ -44,7 +44,8 @@ Every integration is optional. The bot degrades gracefully: no award source → 
 
 | Source | Cost | What it adds | `.env` key |
 |---|---|---|---|
-| **Google Flights** | Free, built in | Cash-fare scanning (the baseline and the mistake-fare detector) | — |
+| **Google Flights** | Free, built in | Cash-fare scanning from a home/residential IP (the baseline and the mistake-fare detector) | `GOOGLE_FLIGHTS_PROXY` (optional) |
+| **Travelpayouts / Aviasales Data API** | Free account | Cached economy fares that work from cloud IPs (GitHub Actions, servers) | `TRAVELPAYOUTS_TOKEN` |
 | **PointsYeah** | Free account | Live award search across 20+ programs | `POINTSYEAH_REFRESH_TOKEN` |
 | **Seats.aero Pro** | $12.99/mo (optional) | Fast cached award availability, 1,000 API calls/day | `SEATS_AERO_API_KEY` |
 | **Duffel** | Free test mode; live needs KYC + balance | Bookable offers + the actual ticketing behind Approve | `DUFFEL_ACCESS_TOKEN` |
@@ -52,6 +53,18 @@ Every integration is optional. The bot degrades gracefully: no award source → 
 | **Telegram** | Free | Push alerts + Approve/Skip buttons + `/status /deals /pending` | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
 | **Email (SMTP)** | Free | Alert fallback; also unlocks Rakuten balance | `SMTP_*`, `ALERT_EMAIL_TO` |
 | **ntfy.sh** | Free, no account | Dead-simple phone push | `NTFY_TOPIC` |
+
+### Cash fares: Google Flights + Travelpayouts
+
+**Google Flights** needs no key and is the primary source — but Google serves a CAPTCHA ("unusual traffic") to datacenter IPs and to anyone who bursts requests. We verified this from a cloud VM, and GitHub Actions runners get the same treatment. travelbot detects that page, stops the Google pass immediately instead of hammering, logs `google_flights: … rate-limiting this IP`, records the time, and the dashboard shows a banner until it clears. From your Mac on a home connection it just works.
+
+**Travelpayouts** is the free, datacenter-friendly second source (economy only; prices are cached from recent user searches and can be 2–7 days old — treat them as a trend signal and let Duffel/Google re-price before you buy):
+
+1. Sign up at <https://www.travelpayouts.com> (free).
+2. In the dashboard, join the **Aviasales** affiliate program.
+3. **Tools → API** → copy your API token into `.env` as `TRAVELPAYOUTS_TOKEN`.
+
+The scanner caps itself at `scan.travelpayouts_max_calls_per_run` (default 400; the API allows 600/hour). Set `scan.google_flights: false` in `config.yaml` to skip Google entirely (e.g. on a server), or set `GOOGLE_FLIGHTS_PROXY=http://user:pass@host:port` to route Google through a residential proxy.
 
 ### PointsYeah (free award search)
 
@@ -137,15 +150,21 @@ Noise caps: `max_pending_per_route` (2) and `max_proposals_per_run` (5). Without
 
 ## Running it 24/7
 
-### GitHub Actions (free, recommended)
+**Where to run it, in order of preference:**
+
+1. **Your Mac / a home connection** — `bash scripts/run_local.sh` or the launchd job below. Google Flights works here, so you get the full cash-fare picture plus awards, Rakuten and instant Telegram taps.
+2. **GitHub Actions (free)** — great for PointsYeah awards, Travelpayouts fares, Rakuten and draining approvals while your laptop is closed. Google Flights will almost certainly be CAPTCHA-blocked on the runner; that's harmless (logged, one request, then skipped) — add the `TRAVELPAYOUTS_TOKEN` secret so cash fares keep flowing.
+3. **Docker on a server** — same caveat as Actions: use Travelpayouts (or a residential proxy) for cash fares.
+
+### GitHub Actions
 
 `.github/workflows/scan.yml` runs every 2 hours and carries the SQLite database between runs via the Actions cache (plus a 7-day artifact backup). Keep the repo **private**.
 
 1. Push the repo. Go to **Settings → Secrets and variables → Actions → New repository secret**.
-2. Add whichever of these you use (blank ones are fine): `POINTSYEAH_REFRESH_TOKEN`, `SEATS_AERO_API_KEY`, `DUFFEL_ACCESS_TOKEN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `ALERT_EMAIL_TO`, `NTFY_TOPIC`, `RAKUTEN_IMAP_USER`, `RAKUTEN_IMAP_PASSWORD`, `PAX_GIVEN_NAME`, `PAX_FAMILY_NAME`, `PAX_DOB`, `PAX_GENDER`, `PAX_EMAIL`, `PAX_PHONE`.
+2. Add whichever of these you use (blank ones are fine): `TRAVELPAYOUTS_TOKEN` (recommended here — see above), `GOOGLE_FLIGHTS_PROXY`, `POINTSYEAH_REFRESH_TOKEN`, `SEATS_AERO_API_KEY`, `DUFFEL_ACCESS_TOKEN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `ALERT_EMAIL_TO`, `NTFY_TOPIC`, `RAKUTEN_IMAP_USER`, `RAKUTEN_IMAP_PASSWORD`, `PAX_GIVEN_NAME`, `PAX_FAMILY_NAME`, `PAX_DOB`, `PAX_GENDER`, `PAX_EMAIL`, `PAX_PHONE`.
 3. **Actions → scan → Run workflow** to kick off the first run (tick *demo* to test with synthetic data).
 
-If `POINTSYEAH_REFRESH_TOKEN` is set the workflow installs Node + Chromium and runs award searches; otherwise it runs cash fares + Rakuten only. Telegram taps are processed at the start of each run; for instant handling run `travelbot bot` somewhere persistent.
+If `POINTSYEAH_REFRESH_TOKEN` is set the workflow installs Node + Chromium and runs award searches; otherwise it runs cash fares + Rakuten only. Expect `google_flights: … rate-limiting this IP` in the run log — that's the runner's IP, not a bug. Telegram taps are processed at the start of each run; for instant handling run `travelbot bot` somewhere persistent.
 
 ### Docker
 
@@ -157,6 +176,8 @@ SCAN_INTERVAL_MIN=60 docker compose up -d
 ```
 
 The image includes Node 20 and Playwright Chromium, so PointsYeah works out of the box. Data lives in `./data`.
+
+**Exposing the dashboard.** It binds to `127.0.0.1` by default and `travelbot serve` refuses any other `--host` unless `DASHBOARD_PASSWORD` is set in `.env` (HTTP Basic auth; the dashboard can approve purchases). The compose file publishes the port on loopback only — set a password before widening it or putting it behind a reverse proxy/Tailscale.
 
 ### Mac, always on
 
@@ -209,6 +230,7 @@ JSON API while `serve` runs: `/api/stats`, `/api/deals?n=&kind=`, `/api/series?o
 | `cabins` | `economy`, `premium-economy`, `business`, `first` |
 | `scan.days_ahead_min/max`, `dates_per_route_per_run` | Date window and how many dates per route per pass (rotates run to run) |
 | `scan.trip`, `max_stops`, `stagger_seconds` | One-way searches, stop limit, politeness delay between Google Flights calls |
+| `scan.google_flights`, `travelpayouts_max_calls_per_run` | Toggle the Google pass; call budget for the free Travelpayouts API (600/hr allowed) |
 | `scan.pointsyeah_max_searches_per_run`, `award_priority_routes` | Live award budget per pass and which routes always go first |
 | `scan.seats_aero_max_calls_per_run` | Daily-budget guard for the paid API |
 | `anomaly.history_days`, `min_samples` | Baseline window and warm-up |
@@ -222,6 +244,12 @@ JSON API while `serve` runs: `/api/stats`, `/api/deals?n=&kind=`, `/api/series?o
 | `rakuten.enabled`, `stores[]`, `spike_multiplier` | Stores to watch, per-store alert threshold, spike rule |
 | `alerts.min_tier_to_notify`, `award_alerts`, `quiet_hours_local`, `dedupe_hours` | Notification policy |
 
+## Screenshots
+
+| Overview | Points planner | Setup wizard |
+|---|---|---|
+| ![Overview](docs/screenshots/overview.png) | ![Points](docs/screenshots/points.png) | ![Setup](docs/screenshots/setup.png) |
+
 ## Sharing with friends
 
 travelbot is single-user by design (one wallet, one passenger, one set of keys). To give it to someone: they fork or clone the repo privately, run `bash scripts/install.sh`, put **their** keys in `.env`, edit `origins`/`destinations`, and either run it locally, with `docker compose up -d`, or add their secrets to their own fork's GitHub Actions. Nothing in the repo is personal — `.env` and `data/` are git-ignored.
@@ -229,7 +257,7 @@ travelbot is single-user by design (one wallet, one passenger, one set of keys).
 ## Troubleshooting
 
 - **`travelbot: error: unrecognized arguments: --db`** — global flags go before the subcommand.
-- **No fares coming back** — Google Flights occasionally rate-limits; raise `scan.stagger_seconds`, lower `dates_per_route_per_run`, or run from a different network. `travelbot -v scan --route LAX-NRT` shows per-request errors.
+- **No fares coming back / "Google Flights is rate-limiting this IP"** — Google served its CAPTCHA page. On a cloud box or GitHub Actions this is expected: add `TRAVELPAYOUTS_TOKEN`. At home it clears on its own; raise `scan.stagger_seconds`, lower `dates_per_route_per_run`, or set `GOOGLE_FLIGHTS_PROXY`. `travelbot -v scan --route LAX-NRT` shows per-request errors.
 - **PointsYeah: "Refresh token expired or revoked"** — grab a fresh token (see above). **"npx not found"** — install Node 18+. Searches time out — the bridge spins a headless browser; make sure `npx playwright install chromium` ran.
 - **Seats.aero 401** — API access isn't enabled on your Pro account.
 - **Duffel `order_creation_already_attempted`** — that offer was already used; a new scan will create a fresh one.

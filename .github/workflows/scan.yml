@@ -49,6 +49,8 @@ jobs:
       # ── write .env from repository secrets (missing ones are just blank) ──
       - name: Write .env
         env:
+          TRAVELPAYOUTS_TOKEN: ${{ secrets.TRAVELPAYOUTS_TOKEN }}
+          GOOGLE_FLIGHTS_PROXY: ${{ secrets.GOOGLE_FLIGHTS_PROXY }}
           POINTSYEAH_REFRESH_TOKEN: ${{ secrets.POINTSYEAH_REFRESH_TOKEN }}
           SEATS_AERO_API_KEY: ${{ secrets.SEATS_AERO_API_KEY }}
           DUFFEL_ACCESS_TOKEN: ${{ secrets.DUFFEL_ACCESS_TOKEN }}
@@ -70,7 +72,8 @@ jobs:
           PAX_PHONE: ${{ secrets.PAX_PHONE }}
         run: |
           {
-            for v in POINTSYEAH_REFRESH_TOKEN SEATS_AERO_API_KEY DUFFEL_ACCESS_TOKEN \
+            for v in TRAVELPAYOUTS_TOKEN GOOGLE_FLIGHTS_PROXY \
+                     POINTSYEAH_REFRESH_TOKEN SEATS_AERO_API_KEY DUFFEL_ACCESS_TOKEN \
                      TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID \
                      SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD ALERT_EMAIL_TO NTFY_TOPIC \
                      RAKUTEN_IMAP_USER RAKUTEN_IMAP_PASSWORD \

@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 
 from . import __version__
@@ -37,16 +38,17 @@ def cmd_scan(args: argparse.Namespace) -> int:
     from .scanner import Scanner, demo_award_fetcher, demo_fare_fetcher, demo_rakuten_fetcher
     db = _db(args)
     cfg = load_config(args.config, db)
-    if args.demo:
-        sc = Scanner(db, cfg, fare_fetcher=demo_fare_fetcher(seed=args.seed), award_fetcher=demo_award_fetcher,
-                     rakuten_fetcher=demo_rakuten_fetcher, notify=not args.quiet)
-    else:
-        sc = Scanner(db, cfg, notify=not args.quiet)
     routes = None
     if args.route:
         o, d = args.route.upper().split("-")
         routes = [(o, d)]
-    res = sc.run(fares=not args.no_fares, awards=not args.no_awards, rakuten=not args.no_rakuten, routes=routes)
+    if args.demo:
+        from .scanner import run_demo
+        res = run_demo(db, cfg, seed=args.seed, notify=not args.quiet, routes=routes,
+                       fares=not args.no_fares, awards=not args.no_awards, rakuten=not args.no_rakuten)
+    else:
+        sc = Scanner(db, cfg, notify=not args.quiet)
+        res = sc.run(fares=not args.no_fares, awards=not args.no_awards, rakuten=not args.no_rakuten, routes=routes)
     # process any Telegram taps that arrived meanwhile (useful in cron/Actions)
     if ENV.telegram_token and not args.demo:
         try:
@@ -60,6 +62,11 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
 def cmd_serve(args: argparse.Namespace) -> int:
     from .web import create_app
+    import os
+    if args.host not in ("127.0.0.1", "localhost", "::1") and not os.environ.get("DASHBOARD_PASSWORD", "").strip():
+        print("Refusing to bind to a non-local address without DASHBOARD_PASSWORD set in .env "
+              "(the dashboard can approve purchases). Set a password or use --host 127.0.0.1.")
+        return 2
     app = create_app(config_path=args.config, db_path=args.db)
     print(f"travelbot dashboard → http://{args.host}:{args.port}")
     app.run(host=args.host, port=args.port, debug=False)
@@ -180,7 +187,26 @@ def main(argv: list[str] | None = None) -> int:
 
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    return int(args.fn(args) or 0)
+    _quiet_sigpipe()
+    try:
+        return int(args.fn(args) or 0)
+    except BrokenPipeError:
+        # e.g. `travelbot status | head` — the reader went away; exit quietly.
+        try:
+            sys.stdout = open(os.devnull, "w")
+        except Exception:
+            pass
+        return 0
+    except KeyboardInterrupt:
+        return 130
+
+
+def _quiet_sigpipe() -> None:
+    try:
+        import signal
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    except (AttributeError, ValueError, OSError):
+        pass  # Windows / non-main thread
 
 
 if __name__ == "__main__":

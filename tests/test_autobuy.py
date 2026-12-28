@@ -149,7 +149,9 @@ def test_execute_without_duffel(db, cfg_copy, pax_env, notifier):
     b = _buyer(db, cfg_copy, pax_env, notifier)
     aid = db.create_approval(60, origin="A", destination="B", depart_date="2027-01-01", cabin="economy", price=1, currency="USD", summary="s")
     db.set_approval(aid, "approved")
-    assert b.execute(aid)["error"] == "no Duffel token"
+    res = b.execute(aid)
+    assert res["ok"] is False and "No Duffel token" in res["error"]
+    assert db.approval(aid)["status"] == "manual"
 
 
 def test_instant_mode_rules(db, cfg_copy, pax_env, notifier, monkeypatch):
@@ -190,3 +192,24 @@ def test_noise_caps(db, cfg_copy, env, notifier):
     assert sum(1 for i in ids if i) == 2
     ids2 = [b.propose(1, FareQuote("LAX", "NRT", f"2027-05-0{i}", "economy", 120, source="t"), "steal", "s") for i in range(1, 5)]
     assert sum(1 for i in ids2 if i) == 1  # run cap of 3 reached
+
+
+def test_decide_without_duffel_marks_manual_with_link(db, cfg_copy, env, notifier):
+    deal_id = db.record_deal(kind="fare", tier="mistake", origin="EWR", destination="LIS", depart_date="2027-05-05", cabin="economy",
+                             price=120, summary="s", dedupe_key="k1", details={"booking_url": "http://g"})
+    b = _buyer(db, cfg_copy, env, notifier)
+    aid = b.propose(deal_id, _fare(), "mistake", "sum")
+    res = b.decide(aid, "approve")
+    assert res["ok"] is False and res["booking_url"] == "http://g" and "manually" in res["error"]
+    assert db.approval(aid)["status"] == "manual"
+
+
+def test_execute_reprices_when_offer_id_missing(db, cfg_copy, pax_env, notifier):
+    """Approval created before Duffel was configured (offer_id NULL) must not GET /air/offers/None."""
+    b = _buyer(db, cfg_copy, pax_env, notifier)             # no duffel at proposal time
+    aid = b.propose(1, _fare(), "mistake", "sum")
+    assert db.approval(aid)["offer_id"] is None
+    b._duffel = FakeDuffel(price="120.00")                     # token added later
+    res = b.decide(aid, "approve")
+    assert res["ok"] is True and res["booking_reference"] == "ABC123"
+    assert db.approval(aid)["status"] == "booked"

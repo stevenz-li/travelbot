@@ -126,6 +126,18 @@ class AutoBuyer:
                              buttons=approval_buttons(aid) if offer else None)
         return aid
 
+    def _booking_link(self, approval: dict[str, Any]) -> str | None:
+        """Best manual booking link for an approval: the deal's Google Flights URL if we have it."""
+        if approval.get("deal_id"):
+            d = self.db.one("SELECT details FROM deals WHERE id=?", (approval["deal_id"],))
+            if d and d.get("details"):
+                try:
+                    import json
+                    return json.loads(d["details"]).get("booking_url") or None
+                except Exception:
+                    return None
+        return None
+
     @staticmethod
     def _hold_allowed(conditions: dict[str, Any]) -> bool:
         # Duffel exposes hold eligibility via offer.payment_requirements in the raw offer; we
@@ -140,8 +152,10 @@ class AutoBuyer:
         if a["status"] not in ("approved", "held"):
             return {"ok": False, "error": f"status is {a['status']}"}
         if not self.duffel:
-            self.db.set_approval(approval_id, "failed", {"error": "no Duffel token"})
-            return {"ok": False, "error": "no Duffel token"}
+            link = self._booking_link(a)
+            msg = "No Duffel token configured, so travelbot can't buy this for you. Book it manually" + (f": {link}" if link else ".")
+            self.db.set_approval(approval_id, "manual", {"error": "no Duffel token", "booking_url": link})
+            return {"ok": False, "error": msg, "booking_url": link}
         if not self.env.status()["passenger"]:
             self.db.set_approval(approval_id, "failed", {"error": "passenger details missing in .env (PAX_*)"})
             self.notifier.notify("❌ Booking failed", "Passenger details missing — fill PAX_* in .env.", urgent=True)
@@ -154,14 +168,22 @@ class AutoBuyer:
                 self.duffel.pay_order(prev["order_id"], amt, order.get("total_currency", a["currency"]))
                 order = self.duffel.get_order(prev["order_id"])
             else:
-                # Re-fetch the offer to confirm it's still bookable at the same price.
-                offer = self.duffel.get_offer(a["offer_id"])
+                if a.get("offer_id"):
+                    # Re-fetch the offer to confirm it's still bookable at the same price.
+                    offer = self.duffel.get_offer(a["offer_id"])
+                else:
+                    # Proposed before Duffel was configured: price it live now.
+                    fresh = self.duffel.offers(a["origin"], a["destination"], a["depart_date"], a["cabin"])
+                    if not fresh:
+                        self.db.set_approval(approval_id, "failed", {"error": "no bookable offer on Duffel for this trip"})
+                        return {"ok": False, "error": "no bookable offer on Duffel for this trip", "booking_url": self._booking_link(a)}
+                    offer = self.duffel.get_offer(fresh[0].offer_id)
                 live_price = float(offer["total_amount"])
                 if live_price > float(a["price"]) * 1.05:
                     self.db.set_approval(approval_id, "failed", {"error": f"price moved to {live_price}"})
                     self.notifier.notify("❌ Not booked", f"Price moved from ${a['price']:.0f} to ${live_price:.0f} before booking. Approval #{approval_id} cancelled.", urgent=True)
                     return {"ok": False, "error": "price moved"}
-                order = self.duffel.create_order(a["offer_id"], self.env.pax, offer["total_amount"], offer["total_currency"], hold=False)
+                order = self.duffel.create_order(offer["id"], self.env.pax, offer["total_amount"], offer["total_currency"], hold=False)
             res = {"order_id": order.get("id"), "booking_reference": order.get("booking_reference"),
                    "total": order.get("total_amount"), "currency": order.get("total_currency"), "live": self.duffel.is_live}
             self.db.set_approval(approval_id, "booked", res)

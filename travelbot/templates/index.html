@@ -97,7 +97,7 @@ tr:last-child td{border-bottom:0}
 .pill.deal{background:var(--tint-deal);color:var(--deal)}.pill.steal{background:var(--tint-steal);color:var(--steal)}.pill.mistake{background:var(--tint-mistake);color:var(--mistake)}
 .pill.great_redemption,.pill.award{background:var(--tint-award);color:var(--award)}.pill.rate_spike{background:var(--tint-aqua);color:var(--aqua)}
 .pill.pending{background:var(--tint-warn);color:var(--warn)}.pill.held{background:var(--tint-accent);color:var(--accent)}.pill.booked{background:var(--tint-deal);color:var(--deal)}
-.pill.failed,.pill.expired{background:var(--tint-mistake);color:var(--mistake)}.pill.skipped{background:var(--panel2);color:var(--ink2)}
+.pill.failed,.pill.expired{background:var(--tint-mistake);color:var(--mistake)}.pill.manual{background:var(--tint-deal,var(--panel2));color:var(--ink)}.pill.skipped{background:var(--panel2);color:var(--ink2)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ink3);margin-right:8px;vertical-align:middle}.dot.on{background:var(--deal)}
 .launch{display:inline-flex;gap:6px;flex-wrap:wrap}
 .launch a{display:inline-block;padding:3px 8px;border:1px solid var(--line);border-radius:6px;font-size:12px;color:var(--ink2);background:var(--panel);white-space:nowrap}
@@ -304,7 +304,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:500}
 {% elif page=='approvals' %}
   <h1>Approvals</h1>
   <p class="lede">A deal that meets your auto-buy rules is priced live and parked here. Nothing is bought until you tap Approve — here or in Telegram.</p>
-  {% if msg %}<div class="notice ok"><div>{{ msg }}</div></div>{% endif %}
+  {% if msg %}<div class="notice {{ 'warn' if (msg.startswith('Could not') or msg.startswith('Error') or 'failed' in msg.lower()) else 'ok' }}"><div>{{ msg }}</div></div>{% endif %}
   {% if not status.duffel %}<div class="notice warn"><div>Booking isn't connected yet, so approving shows you the booking link instead of ticketing. Add a Duffel test token in <a href="/setup">setup</a> to try the full flow with no money involved.</div></div>
   {% elif not status.duffel_live %}<div class="notice"><div>Duffel is in test mode: “Approve & book” creates a practice order with Duffel Airways. No money moves until you switch to a live token.</div></div>{% endif %}
   <div class="card">
@@ -452,7 +452,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:500}
 {% elif page=='settings' %}
   <h1>Settings</h1>
   <p class="lede">Rules for when the bot asks you to buy. Routes, thresholds and Rakuten stores live in <code>config.yaml</code>; credentials live in <a href="/setup">setup</a>.</p>
-  {% if msg %}<div class="notice ok"><div>{{ msg }}</div></div>{% endif %}
+  {% if msg %}<div class="notice {{ 'warn' if (msg.startswith('Could not') or msg.startswith('Error') or 'failed' in msg.lower()) else 'ok' }}"><div>{{ msg }}</div></div>{% endif %}
   <div class="grid g2">
     <div class="card">
       <h2>Auto-buy rules</h2>
@@ -460,7 +460,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:500}
         <label class="check"><input type="checkbox" name="enabled" {{ 'checked' if cfg.autobuy.enabled }}><span>Create approval requests when a deal qualifies<br><span class="xs muted">Off means you still get alerts, just no Approve button.</span></span></label>
         <div class="fields" style="margin-top:10px">
           <div><label class="f">Ask me from this tier up</label><select name="trigger_tier">{% for t,l in [('deal','deal — 30% below normal'),('steal','steal — half price'),('mistake','mistake fare — a third of normal')] %}<option value="{{ t }}" {{ 'selected' if cfg.autobuy.trigger_tier==t }}>{{ l }}</option>{% endfor %}</select></div>
-          <div><label class="f">Never propose above (USD)</label><input type="number" name="max_price_usd" value="{{ cfg.autobuy.max_price_usd|int }}" min="50" step="10"></div>
+          <div><label class="f">Never propose above (USD)</label><input type="number" name="max_price_usd" value="{{ cfg.autobuy.max_price_usd|int }}" min="0" step="any"></div>
         </div>
         <label class="check"><input type="checkbox" name="hold_first" {{ 'checked' if cfg.autobuy.hold_first }}><span>Try a free hold before asking me<br><span class="xs muted">Where the airline allows it, the seat is held at today's price while you decide.</span></span></label>
         <button class="btn primary" style="margin-top:8px">Save rules</button>
@@ -488,7 +488,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:500}
 {% elif page=='setup' %}
   <h1>{{ 'Welcome. Let’s connect a few things.' if first_run else 'Setup' }}</h1>
   <p class="lede">Everything here is saved to a local <code>.env</code> file on this machine and nowhere else. Fill in what you have; you can come back anytime. Cash-fare tracking already works without any of it.</p>
-  {% if msg %}<div class="notice ok"><div>{{ msg }}</div></div>{% endif %}
+  {% if msg %}<div class="notice {{ 'warn' if (msg.startswith('Could not') or msg.startswith('Error') or 'failed' in msg.lower()) else 'ok' }}"><div>{{ msg }}</div></div>{% endif %}
 
   <div class="grid g32">
     <form method="post" action="/setup" class="card" id="setupform">

@@ -47,7 +47,8 @@ class TelegramBot:
     def handle_callback(self, cb: dict[str, Any]) -> None:
         data = cb.get("data", "")
         chat_id = str(cb.get("message", {}).get("chat", {}).get("id", ""))
-        if self.env.telegram_chat_id and chat_id != self.env.telegram_chat_id:
+        # Fail closed: without a configured TELEGRAM_CHAT_ID nobody may approve purchases.
+        if not self.env.telegram_chat_id or chat_id != self.env.telegram_chat_id:
             self._api("answerCallbackQuery", callback_query_id=cb["id"], text="Not authorized.")
             return
         action, _, sid = data.partition(":")
@@ -63,9 +64,14 @@ class TelegramBot:
 
     def handle_message(self, msg: dict[str, Any]) -> None:
         chat_id = str(msg["chat"]["id"])
-        if self.env.telegram_chat_id and chat_id != self.env.telegram_chat_id:
-            return
         text = (msg.get("text") or "").strip()
+        if not self.env.telegram_chat_id:
+            # Unpaired bot: only help with pairing, never act.
+            if text.lower().startswith("/start") or text.lower().startswith("/help"):
+                self.send(f"travelbot here. To pair this chat, set TELEGRAM_CHAT_ID={chat_id} in .env (or use “Find my chat id” in the dashboard setup).", chat_id)
+            return
+        if chat_id != self.env.telegram_chat_id:
+            return
         cmd, _, arg = text.partition(" ")
         cmd = cmd.lower().split("@")[0]
         if cmd in ("/start", "/help"):

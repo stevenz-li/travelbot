@@ -23,7 +23,8 @@ travelbot/
 ├── templates/index.html   single-template UI (overview, deals, approvals, points, fares, rakuten, settings)
 └── sources/
     ├── base.py          FareQuote / AwardQuote dataclasses — the contract every adapter returns
-    ├── google_flights.py cash fares via fast-flights (no key); builds deep links
+    ├── google_flights.py cash fares via fast-flights (no key); detects Google's CAPTCHA page (GoogleBlocked) and stops the pass
+    ├── travelpayouts.py  free Travelpayouts/Aviasales Data API — cached economy fares, works from cloud IPs
     ├── pointsyeah.py     free award search via the pointsyeah-mcp-server bridge (MCP over stdio)
     ├── seats_aero.py     paid award API (Partner-Authorization header)
     ├── duffel.py         bookable offers, hold/instant orders, payments
@@ -38,7 +39,8 @@ config.yaml + .env ──► Scanner.run()
                          ├─ pick_dates()        stratified, rotates per run
                          ├─ route_list()        origins × destinations
                          │
-                         ├─ fares ─► google_flights.scan_many ─► [FareQuote]
+                         ├─ fares ─► google_flights.scan_many ─► [FareQuote]   (GoogleBlocked → keep partial, kv google_blocked_at, dashboard banner)
+                         │        └► travelpayouts.scan_routes (if TRAVELPAYOUTS_TOKEN) ─► [FareQuote] merged in
                          │            └─► db.fares  ─► anomaly.evaluate(history) ─► Verdict
                          │                               ├─ tier none  → stop
                          │                               └─ tier deal+ → db.deals → Notifier
