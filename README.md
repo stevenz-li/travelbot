@@ -72,7 +72,7 @@ The scanner caps itself at `scan.travelpayouts_max_calls_per_run` (default 400; 
 
 PointsYeah has no public API. travelbot drives it through the open-source [`pointsyeah-mcp-server`](https://www.npmjs.com/package/pointsyeah-mcp-server) bridge, which logs in with a refresh token from **your own free account** and runs the site's live search in a headless browser. Personal use only; it's unofficial and may break if PointsYeah changes their site.
 
-1. Node 18+ required. `bash scripts/install.sh` installs the bridge and Chromium for you; or manually: `npm i -g pointsyeah-mcp-server && npx playwright install chromium`.
+1. Node 18+ required. `bash scripts/install.sh` installs the bridge and Chromium for you; or manually: `bash scripts/install_pointsyeah.sh   # project-local, no admin rights; or: npm i -g pointsyeah-mcp-server && npx playwright install chromium`.
 2. Sign in at <https://www.pointsyeah.com>, open DevTools → Console, run:
    ```js
    document.cookie.split('; ').find(c=>c.includes('.refreshToken=')).split('=').slice(1).join('=')

@@ -27,3 +27,4 @@ node_modules/
 screenshots/
 *.png
 .DS_Store
+.tools/

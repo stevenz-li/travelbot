@@ -164,11 +164,28 @@ class PointsYeahStatus:
     reason: str = ""
 
 
+def _local_bridge() -> str | None:
+    """Project-local install made by scripts/install_pointsyeah.sh."""
+    from ..config import ROOT
+    cand = ROOT / ".tools" / "node_modules" / ".bin" / "pointsyeah-mcp-server"
+    return str(cand) if cand.exists() else None
+
+
+def bridge_command() -> list[str] | None:
+    if _local_bridge():
+        return [_local_bridge()]
+    if shutil.which("pointsyeah-mcp-server"):
+        return [shutil.which("pointsyeah-mcp-server")]  # type: ignore[list-item]
+    if shutil.which("npx"):
+        return ["npx", "-y", "pointsyeah-mcp-server"]
+    return None
+
+
 def bridge_status(refresh_token: str) -> PointsYeahStatus:
     if not refresh_token:
         return PointsYeahStatus(False, "POINTSYEAH_REFRESH_TOKEN not set")
-    if not (shutil.which("npx") or shutil.which("pointsyeah-mcp-server")):
-        return PointsYeahStatus(False, "Node.js/npx not found — install Node 18+")
+    if bridge_command() is None:
+        return PointsYeahStatus(False, "PointsYeah bridge not installed — run: bash scripts/install_pointsyeah.sh (needs Node 18+)")
     return PointsYeahStatus(True)
 
 
@@ -178,7 +195,8 @@ class PointsYeah:
         if not st.available:
             raise RuntimeError(st.reason)
         env = dict(os.environ, POINTSYEAH_REFRESH_TOKEN=refresh_token)
-        cmd = [shutil.which("pointsyeah-mcp-server")] if shutil.which("pointsyeah-mcp-server") else ["npx", "-y", "pointsyeah-mcp-server"]
+        env["PATH"] = os.path.expanduser("~/.local/bin") + ":/opt/homebrew/bin:/usr/local/bin:" + env.get("PATH", "")
+        cmd = bridge_command() or ["npx", "-y", "pointsyeah-mcp-server"]
         self.mcp = _McpStdio(cmd, env, timeout)
         self.mcp.call("initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
                                      "clientInfo": {"name": "travelbot", "version": "1.0"}})
