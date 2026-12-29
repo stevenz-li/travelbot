@@ -23,7 +23,7 @@ class SweetSpot:
 
 
 # Home airport → coast (used to filter spots that only make sense from one side)
-COAST = {"EWR": "east", "JFK": "east", "LGA": "east", "PHL": "east", "LAX": "west"}
+COAST = {"EWR": "east", "JFK": "east", "LGA": "east", "PHL": "east", "LAX": "west", "SFO": "west"}
 
 SWEET_SPOTS: list[SweetSpot] = [
     # ── Europe ──────────────────────────────────────────────────────────────

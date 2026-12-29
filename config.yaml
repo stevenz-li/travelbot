@@ -5,6 +5,7 @@ origins:
   # weight: 1.0 = neutral. Higher = prefer. Used to break ties between
   # equivalent deals from different home airports.
   LAX: { weight: 1.00, label: "Los Angeles" }
+  SFO: { weight: 1.00, label: "San Francisco" }
   PHL: { weight: 1.00, label: "Philadelphia" }
   EWR: { weight: 1.15, label: "Newark (Amtrak-friendly)" }
   JFK: { weight: 0.95, label: "JFK" }
@@ -14,6 +15,7 @@ origins:
 # bonus is only applied once.
 origin_groups:
   NYC: [EWR, JFK, LGA]
+  BAY_LA: [LAX, SFO]
 
 # Where to look. Add/remove freely. Region tags drive the cabin + award logic.
 destinations:

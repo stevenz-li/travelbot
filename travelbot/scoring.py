@@ -8,7 +8,7 @@ from .anomaly import TIER_RANK, Verdict
 
 AMTRAK_NOTE = {"EWR": "Amtrak → Newark Penn, NJ Transit 1 stop to EWR.",
                "JFK": "LIRR/AirTrain from Penn.", "LGA": "Q70/taxi from Midtown.",
-               "PHL": "Regional Rail/Amtrak to Airport line.", "LAX": ""}
+               "PHL": "Regional Rail/Amtrak to Airport line.", "LAX": "", "SFO": "BART direct to SFO."}
 
 
 def score(price: float, verdict: Verdict, origin: str, cfg: dict) -> float:

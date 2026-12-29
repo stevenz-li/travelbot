@@ -2,17 +2,17 @@
 
 **A personal fare-and-award tracker that watches your home airports, catches abnormally low fares, tells you exactly what your points can buy, and books with one tap.**
 
-travelbot scans cash fares and award seats out of your home airports (defaults: **LAX, PHL, EWR, JFK, LGA**, with Newark weighted up because you can Amtrak there), builds a price history per route, and flags anything that drops far below normal — including likely **mistake fares**. A points engine values every award seat in cents-per-point against *your* balances and transfer partners. When a fare trips your threshold it pre-prices the ticket, holds it where the airline allows, and sends you an **Approve / Skip** button. A **Rakuten** tracker watches cash-back rates on the travel stores you book through. Everything runs from one config file, a local dashboard, and (optionally) a free GitHub Actions schedule so it keeps working while your laptop is closed.
+travelbot scans cash fares and award seats out of your home airports (defaults: **LAX, SFO, PHL, EWR, JFK, LGA**, with Newark weighted up because you can Amtrak there), builds a price history per route, and flags anything that drops far below normal — including likely **mistake fares**. A points engine values every award seat in cents-per-point against *your* balances and transfer partners. When a fare trips your threshold it pre-prices the ticket, holds it where the airline allows, and sends you an **Approve / Skip** button. A **Rakuten** tracker watches cash-back rates on the travel stores you book through. Everything runs from one config file, a local dashboard, and (optionally) a free GitHub Actions schedule so it keeps working while your laptop is closed.
 
 - **Cash fares** from Google Flights (no key; works from a home connection) plus the free **Travelpayouts** data API for cloud/24-7 scanning.
-- **Award seats** from **PointsYeah** (free account) or **Seats.aero Pro** (optional, paid).
+- **Award seats** from **Seats.aero Pro** (official API, paid) — plus a **Playbook** of published award-chart sweet spots your balances fund, and one-click launchers for PointsYeah / point.me via Amex / Seats.aero manual checks. (The free PointsYeah bridge is currently broken upstream; see Status.)
 - **Anomaly detection**: rolling-median baseline + robust z-score + cents-per-mile sanity floor → `deal` / `steal` / `mistake` tiers.
 - **Points engine**: cpp valuation, transfer map for Chase / Amex / Capital One / Citi / Bilt + airline programs, "what can I book right now" from your live balances.
 - **Approval-gated auto-buy** via Duffel: re-price → free hold → one-tap approve → ticket. Zero-touch mode exists, is off, and is deliberately hard to turn on.
 - **Rakuten**: store-rate tracker with spike alerts, plus pending/paid balance parsed from Rakuten's own emails.
-- **Alerts**: Telegram (with inline buttons), email, ntfy.sh. Quiet hours, dedupe, mistake fares bypass quiet hours.
+- **Alerts**: **iMessage/SMS from your Mac** (zero accounts), WhatsApp (CallMeBot), Telegram (with inline buttons), email, ntfy.sh. Quiet hours, dedupe, mistake fares bypass quiet hours.
 - **Dashboard**: setup wizard, overview, deals, approvals, points planner, fare table with sparklines, Rakuten, settings, help.
-- **Runs anywhere**: laptop, Docker, or GitHub Actions cron for $0.
+- **Runs anywhere**: Mac (double-click launcher + launchd), Docker, or GitHub Actions cron for $0.
 
 ---
 
@@ -40,6 +40,22 @@ Edit `config.yaml` to change airports, destinations, thresholds, stores. Enter y
 
 ---
 
+## How it actually works day to day
+
+**The texts are the product.** Your Mac scans every 2 hours (Google Flights, Rakuten, awards if Seats.aero is connected). When a fare is abnormally low — at or below 70 % of that route's own normal price, or priced like a mistake fare — you get an **iMessage** with the route, price, "usually $X", airline and a Google Flights link. Rakuten rate spikes text you too. No deal, no text. The first few days are quiet while the bot learns what "normal" is for each route; mistake fares alert on day one because they trip the cents-per-mile floor without history.
+
+**Your Mac has to be awake** with the `Start travelbot.command` Terminal window open (or the launchd job installed). Lid closed = paused; it resumes when the Mac wakes and nothing is lost. For an always-plugged-in Mac: System Settings → Displays → Advanced → *Prevent automatic sleeping on power adapter when the display is off*.
+
+**The dashboard is local-only on purpose** (`http://127.0.0.1:8787`) because it can approve purchases. It isn't reachable from your phone out of the box. To get it on your phone safely, see [`docs/PHONE_ACCESS.md`](docs/PHONE_ACCESS.md) (Tailscale + `DASHBOARD_PASSWORD`, ~10 minutes).
+
+**Nothing is bought automatically.** Without a Duffel token, a deal text just carries the booking link and you book it yourself. With a Duffel token, qualifying deals (default: `steal` tier, ≤ $650) become **Approvals** in the dashboard/Telegram — a tap books, otherwise nothing happens and the approval expires after 90 minutes.
+
+**Rakuten**: before you book a hotel/car/flight, glance at the Rakuten page — it shows the current rate per store and 30-day median, and texts you when a store spikes (e.g. Delta/JetBlue at 10 %).
+
+**Points**: enter balances on the Points page once. The **Playbook** shows the classic sweet spots those balances fund from your airports (how many one-ways, which currency to transfer, expected taxes) with live-check links; the **"What your points can book right now"** table fills from live award seats once Seats.aero is connected.
+
+---
+
 > **Status (Dec 2026):** PointsYeah moved its web app to a new API and HttpOnly session cookies; the open-source bridge (`pointsyeah-mcp-server` 0.2.9) no longer completes searches, even with a valid token. The adapter stays in place and will work again if the bridge is updated. Until then, automated award scanning needs **Seats.aero Pro** (official API, $12.99/mo); the one-click PointsYeah / point.me links still work for manual checks.
 
 ## Connect your sources
@@ -60,7 +76,7 @@ Every integration is optional. The bot degrades gracefully: no award source → 
 
 ### Cash fares: Google Flights + Travelpayouts
 
-**Google Flights** needs no key and is the primary source — but Google serves a CAPTCHA ("unusual traffic") to datacenter IPs and to anyone who bursts requests. We verified this from a cloud VM, and GitHub Actions runners get the same treatment. travelbot detects that page, stops the Google pass immediately instead of hammering, logs `google_flights: … rate-limiting this IP`, records the time, and the dashboard shows a banner until it clears. From your Mac on a home connection it just works.
+**Google Flights** needs no key and is the primary source — but Google serves a CAPTCHA ("unusual traffic") to datacenter IPs and to anyone who bursts requests. We verified this from a cloud VM, and GitHub Actions runners get the same treatment. travelbot detects that page, stops the Google pass immediately instead of hammering, logs `google_flights: … rate-limiting this IP`, records the time, and the dashboard shows a banner until it clears. From a home connection it works as long as you stay polite: the scanner sends at most `scan.google_max_requests_per_run` requests per scan (default 30, `stagger_seconds` 5 s apart) through **one cookie-persisting session**, rotating through the watchlist so every route is covered over a day. If Google answers with its JavaScript "Verifying your request…" page anyway, the scan stops, backs off for `scan.google_backoff_hours` (2 h) and resumes gently — verified overnight on a home Mac: bursts get challenged within ~15 requests, 30/scan at 5 s does not.
 
 **Travelpayouts** is the free, datacenter-friendly second source (economy only; prices are cached from recent user searches and can be 2–7 days old — treat them as a trend signal and let Duffel/Google re-price before you buy):
 
@@ -95,7 +111,15 @@ Create a free account at <https://app.duffel.com>, copy a **test** access token 
 
 Amex cardholders get point.me free through Amex Travel, but it is web-only — there is no API to call. The dashboard gives you pre-filled launcher links per route (alongside PointsYeah and Seats.aero links) so a manual check is one click.
 
-### Telegram
+### iMessage / SMS (recommended on a Mac)
+
+Set `IMESSAGE_TO=+1XXXXXXXXXX` (your number or Apple ID email). Alerts are sent by your Mac's own Messages app via AppleScript — no accounts, no third parties. The first send may show a macOS prompt to allow Terminal to control Messages; click Allow. Test with **Settings → Send a test alert**.
+
+### WhatsApp (optional, best-effort)
+
+Uses the free CallMeBot personal gateway (one-way). Follow <https://www.callmebot.com/blog/free-api-whatsapp-messages/> to get an API key, then set `WHATSAPP_PHONE` and `CALLMEBOT_APIKEY`. CallMeBot caps sign-ups and is sometimes "full" — iMessage is more reliable.
+
+### Telegram (optional)
 
 1. Message **@BotFather** → `/newbot` → copy the token into `TELEGRAM_BOT_TOKEN`.
 2. Open your new bot and send it any message.
@@ -181,29 +205,15 @@ docker compose --profile bot up -d   # add the always-on Telegram bot
 SCAN_INTERVAL_MIN=60 docker compose up -d
 ```
 
-The image includes Node 20 and Playwright Chromium, so PointsYeah works out of the box. Data lives in `./data`.
+The image includes Node 20 and Playwright Chromium for the PointsYeah bridge (currently broken upstream, see Status). Data lives in `./data`. iMessage alerts are macOS-only and won't work from Docker — use email, WhatsApp or Telegram there.
 
 **Exposing the dashboard.** It binds to `127.0.0.1` by default and `travelbot serve` refuses any other `--host` unless `DASHBOARD_PASSWORD` is set in `.env` (HTTP Basic auth; the dashboard can approve purchases). The compose file publishes the port on loopback only — set a password before widening it or putting it behind a reverse proxy/Tailscale.
 
 ### Mac, always on
 
-`bash scripts/run_local.sh` runs dashboard + bot + scanner in one terminal. For launchd, save as `~/Library/LaunchAgents/com.travelbot.scan.plist` and `launchctl load` it:
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>Label</key><string>com.travelbot.scan</string>
-  <key>ProgramArguments</key><array>
-    <string>/bin/bash</string><string>-lc</string>
-    <string>cd $HOME/travelbot && source .venv/bin/activate && travelbot scan >> data/scanner.log 2>&1</string>
-  </array>
-  <key>StartInterval</key><integer>7200</integer>
-  <key>RunAtLoad</key><true/>
-</dict></plist>
-```
-
-Cron equivalent: `0 */2 * * * cd $HOME/travelbot && .venv/bin/travelbot scan >> data/scanner.log 2>&1`.
+- **Double-click `Start travelbot.command`** — installs on first run (private Python via `uv` if the Mac has none), syncs dependencies, stops any older instance, starts dashboard + scanner (+ Telegram bot if configured) and opens the dashboard. Leave the window open.
+- **Survive reboots**: `bash scripts/install_launchd.sh` installs a LaunchAgent (`com.travelbot.watch`) that runs `scripts/run_local.sh` at login and keeps it alive; logs in `data/launchd.*.log`. Remove with `bash scripts/install_launchd.sh remove`.
+- Restarts don't hammer sources: the first scan after a start is skipped if the last one ran less than an hour ago (`travelbot scan --if-stale 60`), and only one scan can run at a time (lock file next to the database).
 
 ---
 
@@ -269,8 +279,25 @@ travelbot is single-user by design (one wallet, one passenger, one set of keys).
 - **Duffel `order_creation_already_attempted`** — that offer was already used; a new scan will create a fresh one.
 - **Approvals never book** — `travelbot status` must show `passenger ✅` (fill `PAX_*`) and `duffel ✅`.
 - **Telegram buttons do nothing** — run `travelbot bot`, or wait for the next scan, which drains taps.
+- **Forbidden when saving a form** — fixed in Dec 2026 (the CSRF guard rejected `Origin: null`); pull the latest. If it recurs, `data/dashboard.log` logs the exact header that was rejected.
+- **iMessage test says sent but nothing arrives** — macOS Automation permission: System Settings → Privacy & Security → Automation → Terminal → allow Messages. Then resend.
 - **Dashboard shows "building"** — fewer than `anomaly.min_samples` observations for that route yet. Keep scanning.
 - **GitHub Actions lost history** — the cache is best-effort; restore from the `travelbot-db` artifact of the last run.
+
+## Current status & known limitations (28 Dec 2026)
+
+What's verified working on a real Mac: Google Flights scanning at the polite rate (28–29 of 30 requests per scan succeed), Rakuten store rates (real pages, structured reward JSON), iMessage alerts, the setup wizard, wallet/playbook, demo mode, approvals flow in Duffel test mode, 124 automated tests, security audit (CSRF, CSP, password gate, 0600 secrets).
+
+Known limitations, honestly:
+
+- **PointsYeah bridge is broken upstream** (site moved to a new API + HttpOnly sessions). Automated award scanning currently requires **Seats.aero Pro**. Manual one-click checks still work.
+- **Google Flights is home-connection only.** Cloud runners get the verification page; use Travelpayouts there. We deliberately do not use headless browsers, proxies or VPN rotation to get around Google's checks.
+- **Deal detection needs history.** With 20 business-class destinations × 6 origins at 30 requests/scan, baselines take ~4 days to mature. Trim destinations or add Travelpayouts to speed it up.
+- **Dashboard is local-only** unless you set `DASHBOARD_PASSWORD` and use Tailscale/a reverse proxy (see `docs/PHONE_ACCESS.md`).
+- **iMessage is macOS-only**; the scanner must run on the Mac for those alerts.
+- **Travelpayouts prices are cached** (2–7 days) and economy-only — a trend signal, not a bookable quote.
+
+See [`docs/CHANGELOG.md`](docs/CHANGELOG.md) for the decision log.
 
 ## Disclaimer
 
